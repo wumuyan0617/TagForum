@@ -1,0 +1,53 @@
+# ---------- Java / Maven (backend) ----------
+target/
+!.mvn/wrapper/maven-wrapper.jar
+*.class
+*.log
+mvnw
+.mvn/
+
+# ---------- Node / Vite (frontend) ----------
+node_modules/
+dist/
+dist-ssr/
+*.local
+.vite/
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+
+# ---------- 环境变量 / 本地密钥 ----------
+.env
+.env.*
+!.env.example
+application-local.yml
+application-local.properties
+secrets/
+
+# ---------- IDE / 编辑器 ----------
+.idea/
+*.iml
+.vscode/
+!.vscode/extensions.json
+!.vscode/settings.json
+.settings/
+.classpath
+.factorypath
+.project
+
+# ---------- 操作系统 ----------
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ---------- 数据库 / 日志 / 临时 ----------
+*.sql.bak
+data/
+logs/
+*.pid
+tmp/
+cache/
+
+# ---------- 构建产物 ----------
+build/
+out/

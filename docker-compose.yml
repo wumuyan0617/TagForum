@@ -1,0 +1,58 @@
+# TagForum 一键启动（模板）
+# 说明：backend / frontend 服务需要在各自目录补上 Dockerfile 后才能 build。
+# 起步阶段可先只起 mysql：  docker compose up -d mysql
+version: "3.9"
+
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: tagforum-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: root123        # 仅本地演示用，生产改从 .env 注入
+      MYSQL_DATABASE: tagforum
+      MYSQL_USER: tagforum
+      MYSQL_PASSWORD: tagforum_pass
+      TZ: Asia/Shanghai
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./backend/src/main/resources/db/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-proot123"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: tagforum-backend
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/tagforum?useSSL=false&serverTimezone=Asia/Shanghai&characterEncoding=utf8mb4
+      SPRING_DATASOURCE_USERNAME: tagforum
+      SPRING_DATASOURCE_PASSWORD: tagforum_pass
+      JWT_SECRET: change-me-in-prod        # 生产环境改用 .env 注入
+    ports:
+      - "8080:8080"
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: tagforum-frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "80:80"                             # Nginx 静态托管 + 反代 /api 到 backend
+
+volumes:
+  mysql-data:

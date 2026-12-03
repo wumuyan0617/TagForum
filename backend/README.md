@@ -1,63 +1,102 @@
 # backend — Spring Boot 3 + MyBatis-Plus
 
-> 起步骨架占位。代码在第 1 周由成员 C 初始化、A 定分层。
+## 当前状态
 
-## 初始化方式（任选其一）
+| 部分 | 负责人 | 状态 |
+|---|---|---|
+| `common/` 公共层（统一响应、错误码、JWT、拦截器、鉴权注解） | A | ✅ 完成 |
+| 7 张表的 DDL、实体、Mapper | A | ✅ 完成 |
+| 模块① 账号权限（注册/登录/退出/me/改资料） | A | ✅ 完成 |
+| 模块④ 评论、楼中楼、点赞 | A | ✅ 完成 |
+| 模块⑤ 管理（分区/删帖删评/禁言/用户列表） | A | ✅ 完成 |
+| 模块② 分区与发帖 | C | ⬜ 待开发 |
+| 模块③ 标签与检索 | C | ⬜ 待开发 |
+| 接口测试（H2，不依赖 Docker） | A | ✅ 3 个测试类 |
 
-**用 Spring Initializr 命令行：**
+交接细节见 [../docs/handoff-a.md](../docs/handoff-a.md)，契约以 [../docs/api-design.md](../docs/api-design.md) 为准。
+
+## 环境要求
+
+- JDK 17+（Spring Boot 3 要求，JDK 8 跑不了）
+- Maven 3.9+
+- Docker（可选，用来起 MySQL；跑测试不需要）
+
+## 本地启动
+
 ```bash
+# 1) 起数据库（或直接用本机 MySQL 8）
+docker compose up -d mysql
+
+# 2) 起后端
 cd backend
-curl -s https://start.spring.io/starter.zip \
-  -d type=maven-project -d language=java -d javaVersion=17 \
-  -d bootVersion=3.3.0 \
-  -d groupId=com.tagforum -d artifactId=backend -d name=backend \
-  -d dependencies=web,mybatis,mysql,validation \
-  -o starter.zip && unzip starter.zip && rm starter.zip
+mvn spring-boot:run        # http://localhost:8080/api
 ```
 
-**或网页版**：https://start.spring.io → 选 Maven / Java 17 / Spring Boot 3.x，
-依赖加 `Spring Web`、`MyBatis Framework`、`MySQL Driver`、`Validation`，解压到本目录。
+首次启动会自动创建管理员账号 `admin` / `admin123`
+（配置项 `tagforum.admin.*`，**演示前务必改密码**）。
 
-## 计划目录结构
+## 跑测试
+
+```bash
+mvn test
+```
+
+测试用 H2 内存库（`MODE=MySQL`）+ MockMvc，**不需要 Docker/MySQL**：
+
+| 测试类 | 覆盖 |
+|---|---|
+| `AuthFlowTest` | 注册、登录、me、改昵称/密码、重复用户名、未登录、参数校验 |
+| `CommentFlowTest` | 发评论、楼中楼、列表结构、点赞 toggle、游客视角、级联删除、越权、计数 |
+| `AdminFlowTest` | 权限拦截、分区增删改、禁言后旧 token 失效、删他人评论、删帖级联、用户搜索 |
+
+## 目录结构
 
 ```
 backend/
 ├─ pom.xml
-├─ Dockerfile
 └─ src/main/
    ├─ java/com/tagforum/backend/
-   │  ├─ BackendApplication.java
-   │  ├─ controller/   # Auth/Section/Post/Tag/Search/Comment/Admin
-   │  ├─ service/
-   │  ├─ mapper/
-   │  ├─ entity/       # User/Section/Post/Tag/PostTag/Comment/CommentLike
-   │  ├─ dto/
-   │  ├─ common/       # ApiResponse/错误码/全局异常/JWT/拦截器
-   │  └─ config/       # CORS/MyBatisPlus/拦截器注册
+   │  ├─ BackendApplication.java   # @MapperScan
+   │  ├─ common/                   # ApiResponse/ErrorCode/BizException/JwtUtil
+   │  │                            # CurrentUser/LoginInterceptor/annotation*
+   │  ├─ config/                   # Password/MybatisPlus/WebMvc/AdminAccountInitializer
+   │  ├─ entity/  mapper/          # 7 张表（共享底座，别再另建）
+   │  ├─ dto/                      # 请求体与 VO（record）
+   │  ├─ service/                  # AuthService/CommentService/AdminService
+   │  └─ controller/               # Auth/User/Comment/Admin
    └─ resources/
       ├─ application.yml
-      └─ db/init.sql   # 库表 + 种子数据（见 docs/database-design.md）
+      └─ db/
+         ├─ 01-schema.sql          # 建表（A 维护）
+         └─ 02-seed.sql            # 种子数据（C 维护）
 ```
 
-## 关键依赖（pom.xml）
+## 关键依赖
 
 - `spring-boot-starter-web`、`spring-boot-starter-validation`
-- `mybatis-plus-spring-boot3-starter`
+- `mybatis-plus-spring-boot3-starter` 3.5.7
 - `mysql-connector-j`
-- `io.jsonwebtoken:jjwt`（JWT）
-- `org.springframework.security:spring-security-crypto`（BCrypt 密码哈希，可选整包 security）
-- 可选 `spring-boot-starter-test`、`lombok`
+- `io.jsonwebtoken:jjwt` 0.12.6
+- `spring-security-crypto`（只用于 BCrypt）
+- 测试：`spring-boot-starter-test` + `h2`
 
-## 配置要点（application.yml）
+## 写业务代码的约定（务必遵守）
 
-- `server.servlet.context-path: /api`
-- 数据源读环境变量（docker-compose.yml 已注入 `SPRING_DATASOURCE_*`）
-- 本地开发把真实口令放 `application-local.yml`（已 gitignore）
+```java
+@RestController
+@RequestMapping("/posts")           // 不要再写 /api，context-path 已经是 /api
+public class PostController {
 
-## 启动
-
-```bash
-mvn spring-boot:run        # http://localhost:8080/api
+    @PostMapping
+    @RequireLogin                    // 未登录 40101
+    @RequireNotMuted                 // 禁言中 40302 ← 发帖必须加，否则禁言无效
+    public ApiResponse<PostVO> create(@Valid @RequestBody CreatePostReq req) {
+        return ApiResponse.ok(postService.create(req));
+    }
+}
 ```
 
-接口清单见 [../docs/api-design.md](../docs/api-design.md)，分层与安全约定见 [../docs/architecture.md](../docs/architecture.md)。
+- 当前登录用户：`CurrentUser.requireId()` / `CurrentUser.get()`，**不要自己解析 token**。
+- 出错：`throw new BizException(ErrorCode.NOT_FOUND, "帖子不存在")`，不要自己拼响应。
+- 分页：`PageVO.of(list, total, page, size)`。
+- 表结构改动先找 A（DDL 是所有人的上游）。

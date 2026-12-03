@@ -53,9 +53,13 @@ t_user ──1:N──► t_post ──N:1──► t_section
 | title | VARCHAR(100) | |
 | content | TEXT | 正文 |
 | view_count | INT | 浏览量，默认 0 |
+| comment_count | INT | **评论数冗余列**，默认 0；评论增删时由评论服务维护，供"最热"排序直接用 |
 | created_at / updated_at | DATETIME | |
 
-索引：`idx_section_created(section_id, created_at)`（分区列表）、`idx_user(user_id)`、`FULLTEXT idx_title_content(title, content)` 或退化为 `LIKE` 查询（关键字检索）。
+索引：`idx_section_created(section_id, created_at)`（分区列表）、`idx_user(user_id)`；关键字检索索引由成员 C 确定方案后追加（`FULLTEXT ... WITH PARSER ngram` 或退化为 `LIKE`）。
+
+> `comment_count` 是第 1 周冻结时补的列（对应 api-design.md 7.1）：原设计漏了它，
+> 而"最热"排序要用 `comment_count*3 + view_count`，不冗余就得在列表 SQL 里做 COUNT 子查询。
 
 ### t_tag（标签）
 

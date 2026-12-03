@@ -45,17 +45,22 @@ TagForum/
 
 ## 快速开始
 
-> 当前仓库为**起步骨架**，只含文档与配置，前后端代码需按下述命令初始化后再运行。
+> **当前进度（第 1 周）**：后端公共层 + 模块 ①④⑤（成员 A）已完成并通过 21 个接口测试，
+> 建表脚本在 `backend/src/main/resources/db/`；模块 ②③ 由成员 C 开发；前端仍为骨架。
+> 详见 [backend/README.md](backend/README.md) 与 [docs/handoff-a.md](docs/handoff-a.md)。
 
 环境要求：JDK 17+、Node.js 18+、Maven 3.9+、Docker（或本机 MySQL 8）。
 
 ```bash
 # 1) 起数据库（或用本机 MySQL，见 docker-compose.yml）
+#    首次启动会自动执行 db/01-schema.sql + db/02-seed.sql
 docker compose up -d mysql
 
-# 2) 初始化并启动后端（详见 backend/README.md）
+# 2) 启动后端（详见 backend/README.md）
 cd backend
 mvn spring-boot:run          # http://localhost:8080/api
+#    首次启动自动创建管理员 admin / admin123，演示前请改密码
+#    只想验证后端：mvn test（用 H2，不需要 Docker）
 
 # 3) 初始化并启动前端（详见 frontend/README.md）
 cd ../frontend

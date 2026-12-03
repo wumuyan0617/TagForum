@@ -122,13 +122,15 @@
 
 | 方法 | 路径 | 说明 |
 |---|---|---|
-| GET | `/api/posts/{id}/comments` | 楼层列表（按时间），楼中楼随楼层返回 |
+| GET | `/api/posts/{id}/comments` | 楼层列表（按时间分页），楼中楼随楼层返回 |
 | POST | `/api/posts/{id}/comments` 🔒 | 发表评论（一级楼层） |
 | POST | `/api/comments/{id}/replies` 🔒 | 回复某条评论 → 楼中楼 |
 | DELETE | `/api/comments/{id}` 🔒 | 删除自己的评论 |
 | POST | `/api/comments/{id}/like` 🔒 | 点赞 / 取消点赞（toggle） |
 
-**GET /api/posts/{id}/comments**
+**GET /api/posts/{id}/comments?page=1&size=10**
+
+返回标准分页结构 `{list, total, page, size}`；`list` 是一级楼层，楼中楼嵌在 `replies` 里。
 
 ```jsonc
 // data.list 元素（一级楼层）
@@ -143,6 +145,14 @@
 }
 ```
 
+**POST /api/comments/{id}/replies**
+
+```jsonc
+// 请求：{ "content": "同意", "replyToCommentId": 502 }
+// 路径 {id} = 在哪条楼层下回复；replyToCommentId 可选，表示楼中楼里具体回复谁
+// 不传 replyToCommentId 就回复楼层主
+```
+
 ---
 
 ## 5. 管理入口（模块⑤）👑
@@ -154,8 +164,20 @@
 | DELETE | `/api/admin/sections/{id}` | 删除分区（需处理分区下帖子） |
 | DELETE | `/api/admin/posts/{id}` | 删除违规帖（任意作者） |
 | DELETE | `/api/admin/comments/{id}` | 删除违规评论 |
+| GET | `/api/admin/comments` | **评论审核列表**（原设计漏定义，按 B 的管理页需求补） |
 | POST | `/api/admin/users/{id}/mute` | 禁言 / 解禁 |
 | GET | `/api/admin/users` | 用户列表（含状态），支持关键字搜索 |
+
+**GET /api/admin/comments?keyword=&page=1&size=20**
+
+```jsonc
+// data.list 元素
+{ "id": 501, "postId": 101, "postTitle": "求助：这个配置怎么改",
+  "content": "顶一下", "author": { "id": 2, "nickname": "小B" },
+  "createdAt": "2026-07-01T11:00:00" }
+```
+
+`keyword` 匹配评论正文；帖子已被删除时 `postTitle` 为 `"（帖子已删除）"`。
 
 **POST /api/admin/users/{id}/mute**
 
@@ -179,3 +201,63 @@
 ```
 
 > 变更约定：字段新增可直接补充；字段删除 / 改名 / 语义变化，须在周会同步并更新本文件。
+
+---
+
+## 7. 契约冻结补充（第 1 周由成员 A 拍板）
+
+以下是原设计里没写、但三个人都会踩到的细节。**已按此实现，改动需周会同步。**
+
+### 7.1 计数类字段的来源
+
+| 字段 | 来源 | 谁维护 |
+|---|---|---|
+| `post.commentCount` | `t_post.comment_count` 冗余列 | 评论增删时由评论服务同步（+1 / 按实际删除条数扣减，兜底不小于 0） |
+| `section.postCount` | 实时 `COUNT(t_post)` | 读接口现算，不冗余列 |
+| `tag.postCount` | 实时 `COUNT(t_post_tag)` | 同上 |
+| `comment.likeCount` | 实时 `COUNT(t_comment_like)` | 同上 |
+
+为什么只有 `post.commentCount` 冗余："最热"排序是 `comment_count*3 + view_count`，必须在 SQL 里排，
+不能每条帖子现算一次；其余计数只在列表/详情页展示，实时 COUNT 足够。
+
+### 7.2 禁言语义（含已登录用户的旧 token）
+
+- 处于禁言 = `status='MUTED'` 且（`mute_until IS NULL` 表示永久，或 `mute_until > NOW()`）；**到期自动视为未禁言**，不写定时任务。
+- 禁言用户仍可登录、浏览、看评论；发帖 / 发评论 / 回复返回 `40302`。
+- 后端拦截器**每次请求回查数据库**的角色与状态，因此禁言后已登录用户的旧 token 立即不能发言，前端不需要强制刷新。
+- 所有写操作接口必须加 `@RequireNotMuted`，漏加等于禁言无效。
+
+### 7.3 删除语义
+
+| 操作 | 行为 |
+|---|---|
+| 删除一级楼层（本人或管理员） | 连带删除它的楼中楼与点赞，`comment_count` 按实际删除条数扣减 |
+| 删除楼中楼 | 只删这一条 |
+| 管理员删帖 | 连带删除该帖全部评论、点赞、`t_post_tag` 关联 |
+| 删除分区 | 分区下**还有帖子时拒绝**，返回 `40001`；空分区才允许删 |
+
+### 7.4 鉴权注解约定（后端）
+
+| 注解 | 未满足时返回 | 用在哪 |
+|---|---|---|
+| `@RequireLogin` | `40101` | 所有标 🔒 的接口 |
+| `@RequireAdmin` | `40301` | `/api/admin/**` 整个类 |
+| `@RequireNotMuted` | `40302` | 发帖、发评论、回复 |
+
+### 7.5 管理端补充约定
+
+- `POST /api/admin/users/{id}/mute`：`{muted:true, hours:24}`，`hours` 省略 = 永久；`muted:false` = 解禁。**不能对自己禁言**（返回 `40001`）。
+- `GET /api/admin/users`：`keyword` 同时匹配 `username` 与 `nickname`；`page/size` 同第 0 节约定，`size` 上限 100。
+- 管理员账号**不写进 init.sql**：后端启动时自动创建（默认 `admin` / `admin123`，演示前改密码，见 `application.yml` 的 `tagforum.admin`）。
+
+### 7.6 前端要按此渲染的字段细节
+
+- 时间字段统一 ISO-8601 字符串，如 `2026-07-01T10:00:00`（前端直接 `new Date()` 或 dayjs 均可）。
+- `author` 对象只有 `{id, nickname}`；用户已注销时 `nickname` 为 `"已注销用户"`。
+- `GET /api/posts/{id}/comments` 返回**分页结构** `{list, total, page, size}`：
+  `list` 是当前页的一级楼层（楼中楼嵌在 `replies` 里），
+  `total` 是**评论总数（含楼中楼）**，可直接用于"评论 N 条"的展示。
+- 用户对象（`me` / 登录 / 注册）返回 `{id, username, nickname, role, muted, muteUntil}`，
+  `muted` 表示当前是否真的处于禁言期（到期自动为 false）。
+- 点赞接口返回 `{liked, likeCount}`，前端直接用返回值覆盖按钮状态，不要自己 +1。
+- 评论列表未登录时 `liked` 恒为 `false`，`likeCount` 仍正确。

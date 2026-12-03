@@ -1,0 +1,57 @@
+/**
+ * 全局设计变量 —— 页面样式只引用变量，不写死数值（见 CONTRIBUTING.md 第 6 节）。
+ * 由成员 B 维护；D 的页面与组件共用同一套变量。
+ */
+:root {
+  color-scheme: light;
+
+  /* 颜色 */
+  --c-primary: #2563eb;
+  --c-primary-dark: #1d4ed8;
+  --c-primary-soft: #eff6ff;
+  --c-danger: #dc2626;
+  --c-danger-dark: #b91c1c;
+  --c-danger-soft: #fef2f2;
+  --c-success: #16a34a;
+  --c-success-soft: #f0fdf4;
+  --c-warning: #d97706;
+  --c-warning-soft: #fffbeb;
+  --c-text-1: #0f172a;
+  --c-text-2: #475569;
+  --c-text-3: #94a3b8;
+  --c-bg: #f6f8fb;
+  --c-surface: #ffffff;
+  --c-surface-soft: #f8fafc;
+  --c-border: #e2e8f0;
+  --c-border-strong: #cbd5e1;
+
+  /* 字号 */
+  --fs-xs: 12px;
+  --fs-sm: 14px;
+  --fs-base: 16px;
+  --fs-lg: 20px;
+  --fs-xl: 26px;
+
+  /* 间距 */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 20px;
+  --sp-6: 24px;
+  --sp-8: 32px;
+  --sp-10: 40px;
+
+  /* 圆角 */
+  --r-sm: 6px;
+  --r-md: 10px;
+  --r-lg: 16px;
+  --r-full: 999px;
+
+  /* 布局与阴影 */
+  --w-content: 1080px;
+  --h-navbar: 60px;
+  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
+  --shadow-md: 0 10px 30px rgba(15, 23, 42, 0.1);
+  --transition: 160ms ease;
+}

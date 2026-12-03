@@ -1,50 +1,83 @@
 # frontend — Vue 3 + TypeScript + Vite
 
-> 起步骨架占位。代码在第 1 周由成员 B 初始化。
-
-## 初始化方式
-
-```bash
-cd frontend
-npm create vite@latest . -- --template vue-ts
-npm install
-npm install vue-router@4 pinia axios
-npm install -D unplugin-auto-import   # 可选：自动导入
-npm run dev                            # http://localhost:5173
-```
-
-## 计划目录结构
-
-```
-frontend/
-├─ vite.config.ts     # 配 server.proxy: /api -> localhost:8080
-├─ index.html
-├─ Dockerfile         # 构建后由 Nginx 托管
-├─ nginx.conf         # 反代 /api 到 backend
-└─ src/
-   ├─ main.ts         # 挂载 app + router + pinia
-   ├─ App.vue
-   ├─ api/            # auth.ts / section.ts / post.ts / tag.ts / search.ts / comment.ts / admin.ts
-   ├─ stores/         # user.ts（token、当前用户）
-   ├─ router/         # index.ts + 登录/角色守卫
-   ├─ views/          # 页面：Home/Section/PostDetail/Editor/Search/Tag/Login/Admin
-   ├─ components/     # 公共零件（只由 B 增改，页面用 import + props 复用）：PostCard/CommentList/CommentItem/TagSelector/Pager/Navbar
-   ├─ styles/         # variables.css：颜色/字号/间距/圆角全局变量，页面样式只引用变量
-   └─ utils/          # request.ts（axios 实例，自动带 token、统一错误提示）
-```
-
-## 约定
-
-- 接口统一走 `utils/request.ts` 封装的 axios：请求拦截注入 `Authorization`，响应拦截按 `code` 抛错并提示。
-- 路由守卫：🔒 接口页面需登录，👑 管理页需 `role === 'ADMIN'`。
-- 列表页统一分页组件；正文渲染注意 XSS（不直接 `v-html` 未过滤内容）。
-- 响应式布局，保证手机上能浏览 / 发帖 / 评论（验收要求）。
+> 成员 B 已完成初始化与公共组件。默认启用**内置 Mock**，后端未就绪也能跑通登录、评论、管理后台。
+> 内容线页面（首页 / 分区 / 发帖 / 检索 / 标签）目前是占位页，由成员 D 替换。
 
 ## 启动
 
 ```bash
-npm install
-npm run dev
+npm install          # 首次
+npm run dev          # http://localhost:5173
+npm run build        # vue-tsc 类型检查 + 生产构建（dist/）
+npm run preview      # 预览 dist
+npm run typecheck    # 只做类型检查
 ```
 
-接口契约见 [../docs/api-design.md](../docs/api-design.md)——后端未就绪前可用 Mock/假数据并行开发。
+## 目录结构（已落地）
+
+```
+frontend/
+├─ vite.config.ts         # @ 别名 + /api 代理到 localhost:8080
+├─ .env.example           # VITE_USE_MOCK=true 示例
+└─ src/
+   ├─ main.ts             # 挂载 app + router + pinia，安装 Mock，监听登录态失效
+   ├─ App.vue
+   ├─ api/                # types / request（axios 封装）/ auth / comment / admin
+   │                      # post / section / tag / search：B 建立的最小读接口，D 按需扩展
+   ├─ mocks/              # 内置 Mock：axios adapter + localStorage 种子数据
+   ├─ stores/user.ts      # token、当前用户、isAdmin / isMuted
+   ├─ router/index.ts     # 路由 + 登录/管理员守卫
+   ├─ components/         # 公共组件（B 独占维护，D 通过 props 复用）
+   ├─ views/
+   │  ├─ auth/            # Login / Register / Profile（B）
+   │  ├─ admin/           # AdminLayout / Sections / Content / Users（B）
+   │  ├─ PostDetailView   # 正文占位 + 评论区集成示例（D 替换正文，保留 CommentSection）
+   │  └─ PlaceholderView  # D 负责页面的占位
+   ├─ styles/             # variables.css（设计变量）+ base.css（通用类）
+   └─ utils/              # request 之外的格式化、轻提示
+```
+
+## Mock 数据
+
+- 默认开启；数据存在 `localStorage` 的 `tagforum.mock.db.v2`，刷新不丢，删除该 key 即恢复种子数据。
+- 关闭：把 `.env.example` 复制为 `.env.local`，写 `VITE_USE_MOCK=false`，真实请求会走 Vite 代理到 `localhost:8080`。
+- 测试账号：
+
+| 账号 | 密码 | 角色 |
+|---|---|---|
+| admin | admin123 | 管理员 |
+| alice | alice123 | 普通用户 |
+| bob | bob123 | 普通用户 |
+| carol | carol123 | 已禁言（用于验证 40302） |
+| dave | dave123 | 普通用户 |
+
+- Mock 覆盖 `docs/api-design.md` 的全部接口；`GET /api/admin/comments` 是契约缺口，见下方“待确认”。
+
+## 已交付公共组件（D 直接 import，不要复制样式）
+
+| 组件 | props | 事件 |
+|---|---|---|
+| `AppNavbar` | 无（读 store） | `logout` 由内部处理 |
+| `PostCard` | `post: PostListItem`、`showSection?`、`compact?`、slot `extra` | 点击卡片跳详情，点击标签跳标签页 |
+| `AppPager` | `page`、`size`、`total`、`pageSizes?` | `update:page`、`update:size` |
+| `TagSelector` | `modelValue: TagDraft[]`、`max?`（默认 3） | `update:modelValue` |
+| `CommentSection` | `postId` | `count-change` |
+| `CommentList` / `CommentItem` | 见源码（评论区内部使用，可复用） | `reply` / `like` / `delete` |
+| `EmptyState` / `LoadingBlock` / `ConfirmDialog` / `AppDialog` / `ToastHost` | 通用 | — |
+
+## 约定（沿用团队规范）
+
+- 接口统一走 `src/api/request.ts` 的 axios 实例：请求拦截注入 `Authorization`，响应拦截按 `code` 统一处理（`40101` 清会话跳登录，`40301/40302/50000` 统一提示）。
+- 路由守卫：🔒 需登录，👑 需 `role === 'ADMIN'`。
+- 正文渲染不要用未过滤的 `v-html`（当前详情页用纯文本 `pre-wrap`）。
+- 颜色 / 字号 / 间距 / 圆角只引用 `src/styles/variables.css`，不写死数值。
+- 列表统一用 `AppPager`，空态用 `EmptyState`，加载态用 `LoadingBlock`。
+
+## 待与 A/C 确认的契约缺口
+
+1. `author` 用嵌套对象还是 `authorId`（文档两处不一致，前端统一按嵌套对象实现）。
+2. 列表缺 `sectionName`：跨分区页面需要，Mock 已返回，接口需补字段。
+3. 需要 `GET /api/tags?keyword=` 标签搜索：现在 TagSelector 只能“热门标签 + 新建”。
+4. `GET /api/admin/comments` 评论审核列表不存在，管理后台“内容管理-评论”暂用该临时接口。
+5. 楼中楼点赞/分页、删除一级楼层时楼中楼的处理、`POST /comments/{id}/replies` 的 `replyToCommentId` 参数，均未在文档中定义。
+6. 分页 `commentCount` 口径：前端按“楼层数”计数，与评论区 total 对齐。

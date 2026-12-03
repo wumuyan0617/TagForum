@@ -33,6 +33,29 @@ backend/
 
 **统一响应**：所有接口返回 `{code, message, data}`，HTTP 状态码恒为 200，前端只判断 `code`。
 
+### 0.1 边界：A 只做 ①④⑤，没碰 ②③
+
+**模块 ②（分区/发帖）和 ③（标签/检索）一行业务代码都没写**，`controller/`、`service/` 里也没有任何
+`SectionService`、`PostService`、`TagService`、`SearchService`。这两个模块完整归 C。
+
+但有 4 样东西名义上属于 C，A 为了"自己的代码能编译、能跑测试"先建了最小版本，**归属仍是 C，可自由改/替换**：
+
+| 文件 | A 为什么先建 | 归属与建议 |
+|---|---|---|
+| `backend/pom.xml`、`application.yml`、`BackendApplication`、`config/` | A 的 Controller 没有可编译工程就无法验证 | **C 接管**：加依赖、改数据源、调整分层都随意 |
+| `entity/`、`mapper/`（7 张表） | 由 A 负责的 DDL 直接派生，避免 C 重写时字段对不上 | **共享底座**：C 直接用，不要另建一套 |
+| `db/02-seed.sql` | docker 初始化需要占位，只放了 3 个分区 + 3 个标签示例 | **C 维护**：可整份替换 |
+| `docker-compose.yml` 的 db 挂载 | 单文件 `init.sql` 拆成 `01-schema` + `02-seed` | C 确认即可，只改了一行 |
+
+另外两处容易被误认为"抢了 ②"的地方，实际都属于 ⑤：
+
+- `AdminService` 里的**删帖**和**分区增删改**是模块⑤的管理能力（[api-design.md](api-design.md) 第 5 节）。
+- `CommentService` 只对 `t_post.comment_count` 做 +1/-N（决策 D1），不碰帖子的其它字段。
+
+C 待写的类（目前**目录里一个文件都没有**）：
+`SectionController/Service`、`PostController/Service`、`TagController/Service`、`SearchController/Service`
+（及其 `dto/`）。
+
 ---
 
 ## 1. 给 C（后端搭档）

@@ -1,0 +1,45 @@
+# TagForum 后端配置
+# 本地真实口令请放 application-local.yml（已被 .gitignore 忽略），不要提交到仓库
+server:
+  port: 8080
+  servlet:
+    # 统一前缀，Controller 里不再重复写 /api
+    context-path: /api
+
+spring:
+  application:
+    name: tagforum-backend
+  datasource:
+    # docker-compose 会注入 SPRING_DATASOURCE_*，优先级高于本文件，两边都能用
+    url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/${DB_NAME:tagforum}?useSSL=false&serverTimezone=Asia/Shanghai&characterEncoding=utf8mb4&allowPublicKeyRetrieval=true
+    username: ${DB_USER:tagforum}
+    password: ${DB_PASSWORD:tagforum_pass}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+  jackson:
+    default-property-inclusion: always
+    time-zone: Asia/Shanghai
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+  global-config:
+    banner: false
+    db-config:
+      id-type: auto
+
+# JWT 配置：secret 至少 32 字节（HS256 要求），生产环境必须用环境变量覆盖
+jwt:
+  secret: ${JWT_SECRET:tagforum-dev-only-secret-please-change-me-1234567890}
+  expire-hours: 24
+
+# 首次启动自动创建管理员账号（已存在则跳过）。上线前务必改密码。
+tagforum:
+  admin:
+    init-enabled: true
+    username: admin
+    password: admin123
+    nickname: 管理员
+
+logging:
+  level:
+    com.tagforum.backend: info

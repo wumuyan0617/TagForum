@@ -27,8 +27,9 @@ frontend/
    ├─ api/            # auth.ts / section.ts / post.ts / tag.ts / search.ts / comment.ts / admin.ts
    ├─ stores/         # user.ts（token、当前用户）
    ├─ router/         # index.ts + 登录/角色守卫
-   ├─ views/          # Home/Section/PostDetail/Editor/Search/Tag/Login/Admin
-   ├─ components/     # PostCard/CommentList/CommentItem/TagSelector/Pager/Navbar
+   ├─ views/          # 页面：Home/Section/PostDetail/Editor/Search/Tag/Login/Admin
+   ├─ components/     # 公共零件（只由 B 增改，页面用 import + props 复用）：PostCard/CommentList/CommentItem/TagSelector/Pager/Navbar
+   ├─ styles/         # variables.css：颜色/字号/间距/圆角全局变量，页面样式只引用变量
    └─ utils/          # request.ts（axios 实例，自动带 token、统一错误提示）
 ```
 

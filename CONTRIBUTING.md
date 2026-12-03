@@ -65,6 +65,12 @@ docs(api): 补充分页参数说明
 
 **前端**：`views`（页面）/ `components`（组件）/ `api`（接口封装）/ `stores`（Pinia）/ `router` 分层；接口统一走封装的 axios 实例（自动带 token、统一处理错误码）。
 
+**前端样式统一（B、D 两人写页面，务必遵守）**：
+
+1. 跨页面复用零件（Navbar / PostCard / Pager / TagSelector / CommentItem 等）**只由 B 创建和修改**，D 通过 import + props 使用，不在页面里复制粘贴样式。
+2. 颜色 / 字号 / 间距 / 圆角统一定义在 `src/styles/variables.css`，页面写样式只引用变量，不手写死数值。
+3. B、D 互审偏样式的 PR，检查是否复用了公共组件与变量；发现"野生样式"要求改掉。
+
 **命名**：数据库表 `t_` 前缀 + 小写下划线；Java 类大驼峰；Vue 组件文件大驼峰；CSS 类名小写短横线。
 
 ## 7. 安全与数据

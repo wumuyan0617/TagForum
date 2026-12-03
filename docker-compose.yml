@@ -18,7 +18,9 @@ services:
       - "3306:3306"
     volumes:
       - mysql-data:/var/lib/mysql
-      - ./backend/src/main/resources/db/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+      # 挂目录而不是单文件：01-schema.sql（A 建表）+ 02-seed.sql（C 种子数据）
+      # MySQL 容器会按文件名顺序执行
+      - ./backend/src/main/resources/db:/docker-entrypoint-initdb.d:ro
     command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-proot123"]

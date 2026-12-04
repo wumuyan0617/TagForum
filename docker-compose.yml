@@ -38,7 +38,7 @@ services:
       mysql:
         condition: service_healthy
     environment:
-      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/tagforum?useSSL=false&serverTimezone=Asia/Shanghai&characterEncoding=utf8mb4
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/tagforum?useSSL=false&serverTimezone=Asia/Shanghai&characterEncoding=UTF-8&allowPublicKeyRetrieval=true
       SPRING_DATASOURCE_USERNAME: tagforum
       SPRING_DATASOURCE_PASSWORD: tagforum_pass
       JWT_SECRET: change-me-in-prod        # 生产环境改用 .env 注入

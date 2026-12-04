@@ -103,7 +103,7 @@ public class AdminService {
 
     @Transactional
     public void deleteSection(Long id) {
-        if (sectionMapper.selectById(id) == null) {
+        if (sectionMapper.lockById(id) == null) {
             throw new BizException(ErrorCode.NOT_FOUND, "分区不存在");
         }
         long posts = countPosts(id);
@@ -117,7 +117,7 @@ public class AdminService {
     /** 管理员删除违规帖：级联清理评论、点赞、标签关联。返回连带删除的评论数。 */
     @Transactional
     public int deletePost(Long postId) {
-        Post post = postMapper.selectById(postId);
+        Post post = postMapper.selectForUpdate(postId);
         if (post == null) {
             throw new BizException(ErrorCode.NOT_FOUND, "帖子不存在");
         }

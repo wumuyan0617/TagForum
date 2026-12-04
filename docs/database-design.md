@@ -56,7 +56,7 @@ t_user ──1:N──► t_post ──N:1──► t_section
 | comment_count | INT | **评论数冗余列**，默认 0；评论增删时由评论服务维护，供"最热"排序直接用 |
 | created_at / updated_at | DATETIME | |
 
-索引：`idx_section_created(section_id, created_at)`（分区列表）、`idx_user(user_id)`；关键字检索索引由成员 C 确定方案后追加（`FULLTEXT ... WITH PARSER ngram` 或退化为 `LIKE`）。
+索引包括 `idx_section_created(section_id, created_at)`（分区最新列表）、`idx_post_created(created_at)`（全站最新列表）和 `idx_user(user_id)`。最新列表先按 `created_at DESC, id DESC` 分页查 ID，再批量补齐展示字段。关键字仍用 `LIKE` 匹配标题和正文的子串。
 
 > `comment_count` 是第 1 周冻结时补的列（对应 api-design.md 7.1）：原设计漏了它，
 > 而"最热"排序要用 `comment_count*3 + view_count`，不冗余就得在列表 SQL 里做 COUNT 子查询。

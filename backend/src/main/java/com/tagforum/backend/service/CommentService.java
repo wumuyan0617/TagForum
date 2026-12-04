@@ -18,6 +18,7 @@ import com.tagforum.backend.mapper.CommentMapper;
 import com.tagforum.backend.mapper.PostMapper;
 import com.tagforum.backend.mapper.UserMapper;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
@@ -127,7 +128,7 @@ public class CommentService {
     /** 发表一级楼层。 */
     @Transactional
     public CommentVO create(Long postId, String content) {
-        Post post = postMapper.selectById(postId);
+        Post post = postMapper.selectForUpdate(postId);
         if (post == null) {
             throw new BizException(ErrorCode.NOT_FOUND, "帖子不存在");
         }
@@ -153,12 +154,9 @@ public class CommentService {
      * {@code replyToCommentId} 是可选的具体回复对象（楼中楼里回复某条回复时用）。
      * 无论哪种，写入时 {@code parentId} 始终指向一级楼层，{@code replyToCommentId} 记录被回复者。
      */
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public ReplyVO reply(Long commentId, String content, Long replyToCommentId) {
-        Comment floor = commentMapper.selectById(commentId);
-        if (floor == null) {
-            throw new BizException(ErrorCode.NOT_FOUND, "评论不存在");
-        }
+        Comment floor = requireCommentForWrite(commentId);
         Long rootId = floor.getParentId() == null ? floor.getId() : floor.getParentId();
 
         Long replyToId = replyToCommentId == null ? commentId : replyToCommentId;
@@ -193,12 +191,9 @@ public class CommentService {
      * 删除评论。本人或管理员可删。
      * 删一级楼层会连带删除它的全部楼中楼，评论数按实际删除条数扣减。
      */
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public void delete(Long commentId) {
-        Comment target = commentMapper.selectById(commentId);
-        if (target == null) {
-            throw new BizException(ErrorCode.NOT_FOUND, "评论不存在");
-        }
+        Comment target = requireCommentForWrite(commentId);
         boolean owner = Objects.equals(CurrentUser.requireId(), target.getUserId());
         if (!owner && !CurrentUser.isAdmin()) {
             throw new BizException(ErrorCode.FORBIDDEN);
@@ -220,12 +215,9 @@ public class CommentService {
     }
 
     /** 点赞 / 取消点赞（toggle）。B 前端可直接用返回的 liked 覆盖按钮状态。 */
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public LikeVO toggleLike(Long commentId) {
-        Comment comment = commentMapper.selectById(commentId);
-        if (comment == null) {
-            throw new BizException(ErrorCode.NOT_FOUND, "评论不存在");
-        }
+        requireCommentForWrite(commentId);
         Long userId = CurrentUser.requireId();
 
         CommentLike existing = commentLikeMapper.selectOne(Wrappers.<CommentLike>lambdaQuery()
@@ -250,6 +242,19 @@ public class CommentService {
         Long count = commentLikeMapper.selectCount(Wrappers.<CommentLike>lambdaQuery()
                 .eq(CommentLike::getCommentId, commentId));
         return new LikeVO(liked, count == null ? 0L : count);
+    }
+
+    private Comment requireCommentForWrite(Long commentId) {
+        Long postId = commentMapper.selectPostId(commentId);
+        if (postId == null || postMapper.selectForUpdate(postId) == null) {
+            throw new BizException(ErrorCode.NOT_FOUND, "评论不存在");
+        }
+        // 等到与删帖共用的帖子行锁后，重新读取评论的最新状态。
+        Comment current = commentMapper.selectById(commentId);
+        if (current == null) {
+            throw new BizException(ErrorCode.NOT_FOUND, "评论不存在");
+        }
+        return current;
     }
 
     /** 维护 t_post.comment_count，负数兜底为 0（防历史脏数据把计数减成负数）。 */

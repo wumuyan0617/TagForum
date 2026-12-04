@@ -9,9 +9,9 @@
 | 模块① 账号权限（注册/登录/退出/me/改资料） | A | ✅ 完成 |
 | 模块④ 评论、楼中楼、点赞 | A | ✅ 完成 |
 | 模块⑤ 管理（分区/删帖删评/禁言/用户列表） | A | ✅ 完成 |
-| 模块② 分区与发帖 | C | ⬜ 待开发 |
-| 模块③ 标签与检索 | C | ⬜ 待开发 |
-| 接口测试（H2，不依赖 Docker） | A | ✅ 3 个测试类 |
+| 模块② 分区与发帖 | C | ✅ 分区列表、帖子 CRUD、标签绑定 |
+| 模块③ 标签与检索 | C | ✅ 热门标签、标签聚合、组合检索 |
+| 接口测试（H2，不依赖 Docker） | A / C | ✅ 4 个测试类 |
 
 交接细节见 [../docs/handoff-a.md](../docs/handoff-a.md)，契约以 [../docs/api-design.md](../docs/api-design.md) 为准。
 
@@ -32,6 +32,12 @@ cd backend
 mvn spring-boot:run        # http://localhost:8080/api
 ```
 
+如果 Windows 下 `spring-boot:run` 报主类找不到，可在 `backend` 目录用 `mvn package` 后执行
+`java -jar target/backend-0.1.0.jar`。
+
+MySQL 首次初始化时会执行 `db/03-post-created-index.sql`。已有数据库可用
+`SHOW INDEX FROM t_post WHERE Key_name = 'idx_post_created';` 检查，缺少时对 `tagforum` 库执行该脚本一次。
+
 首次启动会自动创建管理员账号 `admin` / `admin123`
 （配置项 `tagforum.admin.*`，**演示前务必改密码**）。
 
@@ -48,6 +54,7 @@ mvn test
 | `AuthFlowTest` | 注册、登录、me、改昵称/密码、重复用户名、未登录、参数校验 |
 | `CommentFlowTest` | 发评论、楼中楼、列表结构、点赞 toggle、游客视角、级联删除、越权、计数 |
 | `AdminFlowTest` | 权限拦截、分区增删改、禁言后旧 token 失效、删他人评论、删帖级联、用户搜索 |
+| `ContentFlowTest` | 分区与发帖闭环、标签与检索、分页和排序、浏览计数、权限与删帖清理 |
 
 ## 目录结构
 
@@ -68,7 +75,8 @@ backend/
       ├─ application.yml
       └─ db/
          ├─ 01-schema.sql          # 建表（A 维护）
-         └─ 02-seed.sql            # 种子数据（C 维护）
+         ├─ 02-seed.sql            # 种子数据（C 维护）
+         └─ 03-post-created-index.sql  # 全站最新列表索引
 ```
 
 ## 关键依赖

@@ -26,7 +26,7 @@ CREATE TABLE IF NOT EXISTS t_post (
     section_id    BIGINT       NOT NULL,
     user_id       BIGINT       NOT NULL,
     title         VARCHAR(100) NOT NULL,
-    content       VARCHAR(5000) NOT NULL,
+    content       VARCHAR(65535) NOT NULL,
     view_count    INT          NOT NULL DEFAULT 0,
     comment_count INT          NOT NULL DEFAULT 0,
     created_at    TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -34,6 +34,7 @@ CREATE TABLE IF NOT EXISTS t_post (
 );
 
 CREATE INDEX IF NOT EXISTS idx_section_created ON t_post (section_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_post_created ON t_post (created_at);
 CREATE INDEX IF NOT EXISTS idx_user ON t_post (user_id);
 
 CREATE TABLE IF NOT EXISTS t_tag (

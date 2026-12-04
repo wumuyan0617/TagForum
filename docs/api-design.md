@@ -80,7 +80,7 @@
 {
   "id": 101, "title": "求助：这个配置怎么改",
   "author": { "id": 1, "nickname": "小A" },
-  "sectionId": 3, "tags": [{ "id": 5, "name": "技术" }],
+  "sectionId": 3, "sectionName": "技术", "tags": [{ "id": 5, "name": "技术" }],
   "commentCount": 12, "viewCount": 340, "createdAt": "2026-07-01T10:00:00"
 }
 ```
@@ -88,11 +88,14 @@
 **POST /api/posts**
 
 ```jsonc
-// 请求（tagIds 与 newTags 二选一或混合，总数 1~3）
+// 请求（tagIds 与 newTags 可混合，解析为标签 ID 并去重后总数为 1~3）
 { "sectionId": 3, "title": "...", "content": "...",
   "tagIds": [5], "newTags": ["新手求助"] }
-// 响应 data：完整 post 对象
+// 响应 data：列表项的全部字段，加上 content 和 updatedAt
 ```
+
+编辑接口接受同样的字段，省略的字段保留原值。传入 `tagIds` 或 `newTags` 时，
+按本次请求的标签完整替换旧关联，替换后仍须有 1～3 个不同标签。禁言用户可浏览及删除自己的帖子，发帖和编辑返回 `40302`。
 
 ---
 
@@ -100,7 +103,7 @@
 
 | 方法 | 路径 | 说明 |
 |---|---|---|
-| GET | `/api/tags/hot` | 热门标签 Top N（按帖数） |
+| GET | `/api/tags/hot` | 返回关联至少一篇帖子的前 10 个标签，按帖数倒序 |
 | GET | `/api/tags/{id}/posts` | 标签聚合页：含该标签的帖，跨分区 |
 | GET | `/api/search` | 统一检索入口 |
 
@@ -223,9 +226,9 @@
 ### 7.2 禁言语义（含已登录用户的旧 token）
 
 - 处于禁言 = `status='MUTED'` 且（`mute_until IS NULL` 表示永久，或 `mute_until > NOW()`）；**到期自动视为未禁言**，不写定时任务。
-- 禁言用户仍可登录、浏览、看评论；发帖 / 发评论 / 回复返回 `40302`。
+- 禁言用户仍可登录、浏览、看评论；发帖 / 编辑帖子 / 发评论 / 回复返回 `40302`。
 - 后端拦截器**每次请求回查数据库**的角色与状态，因此禁言后已登录用户的旧 token 立即不能发言，前端不需要强制刷新。
-- 所有写操作接口必须加 `@RequireNotMuted`，漏加等于禁言无效。
+- 发帖、编辑帖子、发评论和回复使用 `@RequireNotMuted`。
 
 ### 7.3 删除语义
 
@@ -242,7 +245,7 @@
 |---|---|---|
 | `@RequireLogin` | `40101` | 所有标 🔒 的接口 |
 | `@RequireAdmin` | `40301` | `/api/admin/**` 整个类 |
-| `@RequireNotMuted` | `40302` | 发帖、发评论、回复 |
+| `@RequireNotMuted` | `40302` | 发帖、编辑帖子、发评论、回复 |
 
 ### 7.5 管理端补充约定
 

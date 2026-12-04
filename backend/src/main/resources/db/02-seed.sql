@@ -5,6 +5,8 @@
 -- （默认 admin / admin123，演示前请改密码）
 -- =====================================================================
 
+SET NAMES utf8mb4;
+
 -- 3 个示例分区
 INSERT INTO t_section (name, description, sort_order) VALUES
     ('技术', '编程、软硬件与技术话题', 1),

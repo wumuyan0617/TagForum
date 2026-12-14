@@ -32,4 +32,19 @@ public interface TagMapper extends BaseMapper<Tag> {
             LIMIT 10
             """)
     List<TagVO> selectHot();
+
+    /** 按关键词搜已有标签（GET /api/tags?keyword=，Issue #1 缺口3）。 */
+    @Select("""
+            SELECT t.id, t.name, COALESCE(counts.post_count, 0) AS post_count
+            FROM t_tag t
+            LEFT JOIN (
+                SELECT tag_id, COUNT(*) AS post_count
+                FROM t_post_tag
+                GROUP BY tag_id
+            ) counts ON counts.tag_id = t.id
+            WHERE LOWER(t.name) LIKE LOWER(#{pattern}) ESCAPE '!'
+            ORDER BY COALESCE(counts.post_count, 0) DESC, t.id ASC
+            LIMIT 10
+            """)
+    List<TagVO> selectByKeyword(String pattern);
 }

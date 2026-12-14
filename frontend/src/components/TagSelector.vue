@@ -1,13 +1,13 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import type { TagBrief, TagDraft } from '@/api/types'
-import { getHotTags } from '@/api/tag'
+import { getHotTags, searchTags } from '@/api/tag'
 import { toast } from '@/utils/toast'
 
 /**
  * 标签选择器（模块②前端零件，归 B 维护，D 通过 props 复用）。
- * 契约说明：api-design 只提供 GET /api/tags/hot，没有“按关键字搜标签”。
- * 因此这里只能“热门列表挑选 + 输入新建”；若 A/C 补 GET /api/tags?keyword=，把加载逻辑换掉即可。
+ * 契约说明：候选标签走 GET /api/tags?keyword=（Issue #1 缺口3 已补），
+ * 空输入时展示热门标签；接口异常时退化为本地过滤热门列表。
  */
 const props = withDefaults(
   defineProps<{
@@ -26,15 +26,16 @@ const emit = defineEmits<{
 const inputEl = ref<HTMLInputElement | null>(null)
 const input = ref('')
 const hotTags = ref<TagBrief[]>([])
+const pool = ref<TagBrief[]>([])
 const loading = ref(false)
 const focused = ref(false)
+let searchTimer: number | undefined
 
 const selectedNames = computed(() => new Set(props.modelValue.map((tag) => tag.name)))
 const keyword = computed(() => input.value.trim().toLowerCase())
 const suggestions = computed(() =>
-  hotTags.value
+  pool.value
     .filter((tag) => !selectedNames.value.has(tag.name))
-    .filter((tag) => !keyword.value || tag.name.toLowerCase().includes(keyword.value))
     .slice(0, 8),
 )
 const canCreate = computed(
@@ -47,6 +48,29 @@ const showPanel = computed(
   () => focused.value && (suggestions.value.length > 0 || canCreate.value || loading.value),
 )
 
+// 输入变化 250ms 后走服务端搜索；空输入回到热门列表
+watch(input, () => {
+  window.clearTimeout(searchTimer)
+  const kw = input.value.trim()
+  if (!kw) {
+    pool.value = hotTags.value
+    return
+  }
+  searchTimer = window.setTimeout(async () => {
+    loading.value = true
+    try {
+      const found = await searchTags(kw)
+      if (input.value.trim() === kw) pool.value = found
+    } catch {
+      if (input.value.trim() === kw) {
+        pool.value = hotTags.value.filter((tag) => tag.name.toLowerCase().includes(kw.toLowerCase()))
+      }
+    } finally {
+      if (input.value.trim() === kw) loading.value = false
+    }
+  }, 250)
+})
+
 onMounted(async () => {
   loading.value = true
   try {
@@ -54,6 +78,7 @@ onMounted(async () => {
   } catch {
     hotTags.value = []
   } finally {
+    pool.value = hotTags.value
     loading.value = false
   }
 })
@@ -101,7 +126,8 @@ function addFromInput(): void {
     input.value = ''
     return
   }
-  const existing = hotTags.value.find((tag) => tag.name === name)
+  const existing =
+    pool.value.find((tag) => tag.name === name) ?? hotTags.value.find((tag) => tag.name === name)
   commit([...props.modelValue, existing ? { id: existing.id, name: existing.name } : { name }])
   input.value = ''
   focusInput()

@@ -70,6 +70,28 @@ class ContentFlowTest extends ApiTestSupport {
     }
 
     @Test
+    void tagKeywordSearchMatchesExistingTags() throws Exception {
+        Section section = newSection("打标");
+        User author = newUser("tagger", AccountConst.ROLE_USER);
+        String token = login(author.getUsername(), PASSWORD);
+        publish(token, Map.of("sectionId", section.getId(), "title", "装环境", "content", "x",
+                "newTags", List.of("环境配置"))).andExpect(status().isOk());
+        publish(token, Map.of("sectionId", section.getId(), "title", "求带飞", "content", "y",
+                "newTags", List.of("新手求助"))).andExpect(status().isOk());
+
+        // 关键词命中：只返回名称包含"配置"的标签，带帖数
+        mockMvc.perform(get("/tags").param("keyword", "配置"))
+                .andExpect(jsonPath("$.code").value(0))
+                .andExpect(jsonPath("$.data.length()").value(1))
+                .andExpect(jsonPath("$.data[0].name").value("环境配置"))
+                .andExpect(jsonPath("$.data[0].postCount").value(1));
+        // 空关键词退化为热门标签
+        mockMvc.perform(get("/tags"))
+                .andExpect(jsonPath("$.code").value(0))
+                .andExpect(jsonPath("$.data.length()").value(2));
+    }
+
+    @Test
     void detailIncrementsViewsAndHotSortingUsesCommentCountBeforePagination() throws Exception {
         Section section = newSection("热度测试");
         User author = newUser("hot_author", AccountConst.ROLE_USER);

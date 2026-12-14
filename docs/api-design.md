@@ -104,6 +104,7 @@
 | 方法 | 路径 | 说明 |
 |---|---|---|
 | GET | `/api/tags/hot` | 返回关联至少一篇帖子的前 10 个标签，按帖数倒序 |
+| GET | `/api/tags?keyword=` | 按关键词搜已有标签（发帖打标时的候选，解决 Issue #1 缺口3）：名称模糊匹配，最多 10 个，按帖数倒序；`keyword` 为空时等价于 `/tags/hot`。返回 `[{ id, name, postCount }]` |
 | GET | `/api/tags/{id}/posts` | 标签聚合页：含该标签的帖，跨分区 |
 | GET | `/api/search` | 统一检索入口 |
 
@@ -130,6 +131,8 @@
 | POST | `/api/comments/{id}/replies` 🔒 | 回复某条评论 → 楼中楼 |
 | DELETE | `/api/comments/{id}` 🔒 | 删除自己的评论 |
 | POST | `/api/comments/{id}/like` 🔒 | 点赞 / 取消点赞（toggle） |
+
+**点赞与楼中楼口径（冻结，Issue #1 缺口5）**：`POST /api/comments/{id}/like` 仅支持一级楼层，`id` 为楼中楼时返回 `40001`；楼中楼无独立点赞与分页（随所属楼层一起返回）；删除一级楼层会级联删除其全部楼中楼，`commentCount` 按实际删除条数扣减。
 
 **GET /api/posts/{id}/comments?page=1&size=10**
 

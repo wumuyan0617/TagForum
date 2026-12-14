@@ -482,6 +482,19 @@ const routes: MockRoute[] = [
         .slice(0, 10),
   },
   {
+    // 契约缺口3：GET /api/tags?keyword= 标签候选搜索
+    method: 'GET',
+    pattern: /^\/tags$/,
+    handler: (ctx) => {
+      const keyword = String(ctx.query.get('keyword') ?? '').trim().toLowerCase()
+      const tags = db.tags.map(toTagBrief).filter((tag) => (tag.postCount ?? 0) > 0)
+      const matched = keyword
+        ? tags.filter((tag) => tag.name.toLowerCase().includes(keyword))
+        : tags
+      return matched.sort((a, b) => (b.postCount ?? 0) - (a.postCount ?? 0)).slice(0, 10)
+    },
+  },
+  {
     method: 'GET',
     pattern: /^\/tags\/(\d+)\/posts$/,
     handler: (ctx, params) => {

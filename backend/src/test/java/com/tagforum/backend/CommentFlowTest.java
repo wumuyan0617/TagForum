@@ -98,6 +98,24 @@ class CommentFlowTest extends ApiTestSupport {
     }
 
     @Test
+    @DisplayName("楼中楼不支持点赞：返回 40001（契约缺口5）")
+    void likeReplyIsRejected() throws Exception {
+        long floorId = createComment(token, "楼层本体");
+        MvcResult replied = mockMvc.perform(post("/comments/" + floorId + "/replies")
+                        .header("Authorization", bearer(otherToken))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(Map.of("content", "同意"))))
+                .andExpect(status().isOk())
+                .andReturn();
+        long replyId = body(replied).path("data").path("id").asLong();
+
+        mockMvc.perform(post("/comments/" + replyId + "/like")
+                        .header("Authorization", bearer(token)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(40001));
+    }
+
+    @Test
     @DisplayName("未登录看列表：liked 恒为 false，但不报错")
     void listAsGuest() throws Exception {
         long commentId = createComment(token, "游客可见");

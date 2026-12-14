@@ -51,6 +51,15 @@ public class PostQueryService {
         return tagMapper.selectHot();
     }
 
+    /** 发帖打标的标签候选：关键词模糊匹配已有标签，空关键词退化为热门标签。 */
+    public List<TagVO> searchTags(String keyword) {
+        if (keyword == null || keyword.isBlank()) {
+            return hotTags();
+        }
+        String pattern = "%" + keyword.strip().replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%";
+        return tagMapper.selectByKeyword(pattern);
+    }
+
     @Transactional(readOnly = true)
     public PageVO<PostListItemVO> listBySection(Long sectionId, String sort, int page, int size) {
         if (sectionMapper.selectById(sectionId) == null) {

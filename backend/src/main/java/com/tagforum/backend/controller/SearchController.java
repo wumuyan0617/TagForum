@@ -26,6 +26,12 @@ public class SearchController {
         return ApiResponse.ok(postQueries.hotTags());
     }
 
+    /** 标签候选搜索（契约缺口3）：GET /api/tags?keyword=。 */
+    @GetMapping("/tags")
+    public ApiResponse<List<TagVO>> tags(@RequestParam(required = false) String keyword) {
+        return ApiResponse.ok(postQueries.searchTags(keyword));
+    }
+
     @GetMapping("/tags/{id}/posts")
     public ApiResponse<PageVO<PostListItemVO>> tagPosts(@PathVariable Long id,
                                                         @RequestParam(defaultValue = "new") String sort,

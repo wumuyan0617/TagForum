@@ -214,10 +214,13 @@ public class CommentService {
         changeCommentCount(target.getPostId(), -toDelete.size());
     }
 
-    /** 点赞 / 取消点赞（toggle）。B 前端可直接用返回的 liked 覆盖按钮状态。 */
+    /** 点赞 / 取消点赞（toggle）。B 前端可直接用返回的 liked 覆盖按钮状态。仅支持一级楼层（契约缺口5）。 */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public LikeVO toggleLike(Long commentId) {
-        requireCommentForWrite(commentId);
+        Comment comment = requireCommentForWrite(commentId);
+        if (comment.getParentId() != null) {
+            throw new BizException(ErrorCode.BAD_REQUEST, "楼中楼不支持点赞，请点赞所属楼层");
+        }
         Long userId = CurrentUser.requireId();
 
         CommentLike existing = commentLikeMapper.selectOne(Wrappers.<CommentLike>lambdaQuery()

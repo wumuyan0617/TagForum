@@ -73,11 +73,11 @@ frontend/
 - 颜色 / 字号 / 间距 / 圆角只引用 `src/styles/variables.css`，不写死数值。
 - 列表统一用 `AppPager`，空态用 `EmptyState`，加载态用 `LoadingBlock`。
 
-## 待与 A/C 确认的契约缺口
+## 契约缺口处理状态（原“待与 A/C 确认”，见 Issue #1，2026-12-14 全部闭环）
 
-1. `author` 用嵌套对象还是 `authorId`（文档两处不一致，前端统一按嵌套对象实现）。
-2. 列表缺 `sectionName`：跨分区页面需要，Mock 已返回，接口需补字段。
-3. 需要 `GET /api/tags?keyword=` 标签搜索：现在 TagSelector 只能“热门标签 + 新建”。
-4. `GET /api/admin/comments` 评论审核列表不存在，管理后台“内容管理-评论”暂用该临时接口。
-5. 楼中楼点赞/分页、删除一级楼层时楼中楼的处理、`POST /comments/{id}/replies` 的 `replyToCommentId` 参数，均未在文档中定义。
-6. 分页 `commentCount` 口径：前端按“楼层数”计数，与评论区 total 对齐。
+1. ✅ `author` 统一为嵌套对象 `{ id, nickname }`（A 已在契约对齐，后端已实现）。
+2. ✅ 帖子列表含 `sectionName`（契约已补，后端已返回）。
+3. ✅ `GET /api/tags?keyword=` 已补：后端 SearchController + Mock + TagSelector 均已接（空关键词退化为热门）。
+4. ✅ `GET /api/admin/comments` 已写入契约并实现。
+5. ✅ 楼中楼口径冻结：**楼中楼不支持点赞**（后端对楼中楼 id 返回 40001）；楼中楼随楼层返回、无独立分页；删除一级楼层级联删楼中楼并按实际条数扣 `commentCount`。
+6. ✅ `commentCount` 口径：全部评论数（含楼中楼），与评论区 `total` 一致；后端冗余列同步维护。

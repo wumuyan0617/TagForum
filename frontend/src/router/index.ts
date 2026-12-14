@@ -1,7 +1,11 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { useUserStore } from '@/stores/user'
+import HomeView from '@/views/HomeView.vue'
+import SectionView from '@/views/SectionView.vue'
 import PostDetailView from '@/views/PostDetailView.vue'
-import PlaceholderView from '@/views/PlaceholderView.vue'
+import EditorView from '@/views/EditorView.vue'
+import SearchView from '@/views/SearchView.vue'
+import TagView from '@/views/TagView.vue'
 import ErrorView from '@/views/ErrorView.vue'
 import LoginView from '@/views/auth/LoginView.vue'
 import RegisterView from '@/views/auth/RegisterView.vue'
@@ -31,23 +35,14 @@ const router = createRouter({
     {
       path: '/',
       name: 'home',
-      component: PlaceholderView,
-      meta: {
-        title: '首页',
-        placeholderTitle: '首页：分区列表 + 热门标签',
-        placeholderOwner: '成员 D（模块②）',
-        placeholderNotes: 'B 已完成脚手架、导航与公共组件，D 直接在本页替换内容即可。',
-      },
+      component: HomeView,
+      meta: { title: '首页' },
     },
     {
       path: '/s/:id',
       name: 'section',
-      component: PlaceholderView,
-      meta: {
-        title: '分区',
-        placeholderTitle: '分区帖子列表（最新 / 最热）',
-        placeholderOwner: '成员 D（模块②）',
-      },
+      component: SectionView,
+      meta: { title: '分区' },
     },
     {
       path: '/p/:id',
@@ -58,34 +53,20 @@ const router = createRouter({
     {
       path: '/editor/:id?',
       name: 'editor',
-      component: PlaceholderView,
-      meta: {
-        title: '发帖',
-        requiresAuth: true,
-        placeholderTitle: '发帖 / 编辑页',
-        placeholderOwner: '成员 D（模块②）',
-        placeholderNotes: '标签选择请复用 src/components/TagSelector.vue，不要另写一套。',
-      },
+      component: EditorView,
+      meta: { title: '发帖', requiresAuth: true },
     },
     {
       path: '/search',
       name: 'search',
-      component: PlaceholderView,
-      meta: {
-        title: '检索',
-        placeholderTitle: '检索结果页（关键字 / 标签 / 分区）',
-        placeholderOwner: '成员 D（模块③）',
-      },
+      component: SearchView,
+      meta: { title: '检索' },
     },
     {
       path: '/tag/:id',
       name: 'tag',
-      component: PlaceholderView,
-      meta: {
-        title: '标签',
-        placeholderTitle: '标签聚合页',
-        placeholderOwner: '成员 D（模块③）',
-      },
+      component: TagView,
+      meta: { title: '标签' },
     },
     {
       path: '/login',

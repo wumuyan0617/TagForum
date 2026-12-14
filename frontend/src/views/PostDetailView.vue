@@ -1,22 +1,36 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import type { PostDetail } from '@/api/types'
-import { getPost } from '@/api/post'
+import { deleteOwnPost, getPost } from '@/api/post'
 import { ApiError } from '@/api/request'
+import { useUserStore } from '@/stores/user'
 import { formatTime } from '@/utils/format'
+import { toast } from '@/utils/toast'
 import CommentSection from '@/components/CommentSection.vue'
+import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import LoadingBlock from '@/components/LoadingBlock.vue'
 
-/** 帖子详情的“最小集成页”：正文渲染归 D，B 只在这里挂评论区 */
+/**
+ * 帖子详情页：正文与作者操作（编辑/删除自己的帖）归成员 D（模块②）；
+ * 评论区由 B 的 CommentSection 提供。
+ */
 const route = useRoute()
+const router = useRouter()
+const userStore = useUserStore()
 
 const postId = computed(() => Number(route.params.id))
 const post = ref<PostDetail | null>(null)
 const loading = ref(false)
 const notFound = ref(false)
 const commentCount = ref(0)
+const deleteOpen = ref(false)
+const deleting = ref(false)
+
+const isAuthor = computed(
+  () => Boolean(userStore.user && post.value && post.value.author.id === userStore.user.id),
+)
 
 async function load(): Promise<void> {
   loading.value = true
@@ -30,6 +44,21 @@ async function load(): Promise<void> {
     if (error instanceof ApiError && error.code === 40401) notFound.value = true
   } finally {
     loading.value = false
+  }
+}
+
+async function confirmDelete(): Promise<void> {
+  if (!post.value || deleting.value) return
+  deleting.value = true
+  try {
+    await deleteOwnPost(post.value.id)
+    toast('帖子已删除', 'success')
+    void router.replace({ name: 'home' })
+  } catch {
+    /* 40301 等已由 request.ts 统一提示 */
+  } finally {
+    deleting.value = false
+    deleteOpen.value = false
   }
 }
 
@@ -84,12 +113,30 @@ watch(
         </header>
 
         <div class="post-detail__content">{{ post.content }}</div>
+
+        <footer v-if="isAuthor" class="row post-detail__author-actions">
+          <RouterLink
+            class="btn btn--sm"
+            :to="{ name: 'editor', params: { id: post.id } }"
+          >
+            编辑
+          </RouterLink>
+          <button type="button" class="btn btn--sm btn--danger" @click="deleteOpen = true">
+            删除
+          </button>
+          <span class="muted">仅你本人可见此操作</span>
+        </footer>
       </article>
 
-      <p class="alert alert--info post-detail__note">
-        正文与标签渲染由 D 负责（模块②）；本页只保留评论区集成示例，D 替换正文区域时保留
-        <code>&lt;CommentSection :post-id="post.id" /&gt;</code> 即可。
-      </p>
+      <ConfirmDialog
+        v-model:open="deleteOpen"
+        title="删除帖子"
+        message="删除后帖子与全部楼层将不可恢复，确认删除？"
+        confirm-text="删除"
+        danger
+        :loading="deleting"
+        @confirm="confirmDelete"
+      />
 
       <CommentSection :post-id="post.id" @count-change="commentCount = $event" />
     </template>
@@ -156,14 +203,10 @@ watch(
   white-space: pre-wrap;
 }
 
-.post-detail__note {
-  font-size: var(--fs-xs);
-}
-
-.post-detail__note code {
-  padding: 1px 4px;
-  border-radius: var(--r-sm);
-  background: rgba(37, 99, 235, 0.08);
+.post-detail__author-actions {
+  margin-top: var(--sp-5);
+  padding-top: var(--sp-4);
+  border-top: 1px dashed var(--c-border);
 }
 
 @media (max-width: 640px) {

@@ -1,0 +1,30 @@
+# 测试专用配置：H2 内存库，不需要 Docker/MySQL 就能跑接口测试
+server:
+  port: 0
+  servlet:
+    # 测试里直接用 /auth/login 这类路径，不受 /api 前缀干扰
+    context-path: ""
+
+spring:
+  datasource:
+    url: jdbc:h2:mem:tagforum;MODE=MySQL;DATABASE_TO_LOWER=TRUE;CASE_INSENSITIVE_IDENTIFIERS=TRUE;DB_CLOSE_DELAY=-1
+    driver-class-name: org.h2.Driver
+    username: sa
+    password: ""
+  sql:
+    init:
+      mode: always
+      schema-locations: classpath:schema-h2.sql
+
+jwt:
+  secret: test-secret-key-for-tagforum-0123456789-0123456789
+  expire-hours: 2
+
+tagforum:
+  admin:
+    # 测试里由用例自己造管理员，关掉自动初始化
+    init-enabled: false
+
+logging:
+  level:
+    root: warn

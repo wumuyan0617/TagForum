@@ -1,7 +1,7 @@
 # frontend — Vue 3 + TypeScript + Vite
 
-> 成员 B 已完成初始化与公共组件。默认启用**内置 Mock**，后端未就绪也能跑通登录、评论、管理后台。
-> 内容线页面（首页 / 分区 / 发帖 / 检索 / 标签）目前是占位页，由成员 D 替换。
+> 成员 B 完成初始化与公共组件，成员 D 完成内容线页面（首页 / 分区 / 发帖 / 检索 / 标签），全部页面已落地。
+> 默认启用**内置 Mock**（无需后端即可开发演示）；接真实后端时关掉 Mock，见下方说明。
 
 ## 启动
 
@@ -31,8 +31,9 @@ frontend/
    ├─ views/
    │  ├─ auth/            # Login / Register / Profile（B）
    │  ├─ admin/           # AdminLayout / Sections / Content / Users（B）
-   │  ├─ PostDetailView   # 正文占位 + 评论区集成示例（D 替换正文，保留 CommentSection）
-   │  └─ PlaceholderView  # D 负责页面的占位
+   │  ├─ HomeView / SectionView / EditorView / SearchView / TagView   # 内容线页面（D）
+   │  ├─ PostDetailView   # 帖子正文 + 评论区（D 实现页面，内嵌 B 的 CommentSection）
+   │  └─ PlaceholderView  # 早期占位页，现已不挂路由（保留文件）
    ├─ styles/             # variables.css（设计变量）+ base.css（通用类）
    └─ utils/              # request 之外的格式化、轻提示
 ```
@@ -51,7 +52,8 @@ frontend/
 | carol | carol123 | 已禁言（用于验证 40302） |
 | dave | dave123 | 普通用户 |
 
-- Mock 覆盖 `docs/api-design.md` 的全部接口；`GET /api/admin/comments` 是契约缺口，见下方“待确认”。
+- Mock 覆盖 `docs/api-design.md` 的全部接口（含 `GET /api/admin/comments`、`GET /api/tags?keyword=`）。
+- 注意：上面这些测试账号是 **Mock 内置**的；接真实后端时只有启动自动创建的 `admin / admin123`，其他账号需要自己注册。
 
 ## 已交付公共组件（D 直接 import，不要复制样式）
 

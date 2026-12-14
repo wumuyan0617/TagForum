@@ -1,6 +1,6 @@
 # 成员 A 交接说明（给 B / C / D）
 
-> 状态：模块 ①④⑤ 的后端、`common` 公共层、7 张表的 DDL 与实体/Mapper 已完成，21 个接口测试通过。
+> 状态：模块 ①④⑤ 的后端、`common` 公共层、7 张表的 DDL 与实体/Mapper 已完成，当前 `main` 上 29 个接口测试全部通过（A 22 + C 7）。
 > **已与 `origin/dev` 上 B 推的前端逐字段核对并对齐**（评论列表分页结构、用户 `muted/muteUntil`、
 > `replyToCommentId`、新增 `GET /api/admin/comments`），B 不需要改前端代码。
 > 本文说明**你要用什么、怎么用、别动什么**。契约类内容以

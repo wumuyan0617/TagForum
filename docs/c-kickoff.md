@@ -164,7 +164,7 @@ w.orderByDesc(...);   // new: created_at；hot: 用 .last("ORDER BY (comment_cou
 
 ```bash
 # 1) 不需要 Docker，直接跑
-cd backend && mvn test          # A 的 21 个用例不能被你改红
+cd backend && mvn test          # 当前 29 个用例不能被你改红（A 22 + C 7）
 
 # 2) 起真实服务（需要 MySQL）
 docker compose up -d mysql

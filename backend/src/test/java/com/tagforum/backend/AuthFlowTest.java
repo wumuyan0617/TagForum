@@ -91,7 +91,7 @@ class AuthFlowTest extends ApiTestSupport {
         MvcResult result = mockMvc.perform(put("/users/me")
                         .header("Authorization", bearer(token))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of("oldPassword", "not-my-password", "newPassword", "654321"))))
+                        .content(json(Map.of("oldPassword", "not-my-password", "newPassword", "87654321"))))
                 .andExpect(status().isOk())
                 .andReturn();
         assertThat(body(result).path("code").asInt()).isEqualTo(40001);
@@ -106,5 +106,54 @@ class AuthFlowTest extends ApiTestSupport {
                 .andExpect(status().isOk())
                 .andReturn();
         assertThat(body(result).path("code").asInt()).isEqualTo(40001);
+    }
+
+    @Test
+    @DisplayName("用户名仅允许 3 至 32 位字母、数字和下划线")
+    void usernameRules() throws Exception {
+        for (String invalid : new String[]{"ab", "abc-de", "中文名", "a".repeat(33)}) {
+            assertThat(registerCode(invalid, PASSWORD)).isEqualTo(40001);
+        }
+        assertThat(registerCode("A_1", PASSWORD)).isZero();
+        assertThat(registerCode("b".repeat(32), PASSWORD)).isZero();
+    }
+
+    @Test
+    @DisplayName("注册密码长度上下界")
+    void registerPasswordLimits() throws Exception {
+        assertThat(registerCode("short7", "a".repeat(7))).isEqualTo(40001);
+        assertThat(registerCode("long33", "a".repeat(33))).isEqualTo(40001);
+        assertThat(registerCode("valid32", "a".repeat(32))).isZero();
+    }
+
+    private int registerCode(String username, String password) throws Exception {
+        MvcResult result = mockMvc.perform(post("/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(Map.of("username", username, "password", password, "nickname", "用户"))))
+                .andExpect(status().isOk()).andReturn();
+        return body(result).get("code").asInt();
+    }
+
+    @Test
+    @DisplayName("修改密码时校验新密码长度，兼容旧账号登录")
+    void changePasswordLimits() throws Exception {
+        var user = newUser("legacy", "USER");
+        user.setPasswordHash(passwordEncoder.encode("old123"));
+        userMapper.updateById(user);
+        String token = login("legacy", "old123");
+        for (String invalid : new String[]{"a".repeat(7), "a".repeat(33), " ".repeat(8)}) {
+            assertThat(changePasswordCode(token, invalid)).isEqualTo(40001);
+        }
+        assertThat(changePasswordCode(token, PASSWORD)).isZero();
+        assertThat(login("legacy", PASSWORD)).isNotBlank();
+    }
+
+    private int changePasswordCode(String token, String password) throws Exception {
+        MvcResult result = mockMvc.perform(put("/users/me")
+                        .header("Authorization", bearer(token))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(Map.of("oldPassword", "old123", "newPassword", password))))
+                .andExpect(status().isOk()).andReturn();
+        return body(result).get("code").asInt();
     }
 }

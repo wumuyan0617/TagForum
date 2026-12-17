@@ -1,10 +1,7 @@
 # 成员 A 交接说明（给 B / C / D）
 
-> 状态：模块 ①④⑤ 的后端、`common` 公共层、7 张表的 DDL 与实体/Mapper 已完成，当前 `main` 上 29 个接口测试全部通过（A 22 + C 7）。
-> **已与 `origin/dev` 上 B 推的前端逐字段核对并对齐**（评论列表分页结构、用户 `muted/muteUntil`、
-> `replyToCommentId`、新增 `GET /api/admin/comments`），B 不需要改前端代码。
-> 本文说明**你要用什么、怎么用、别动什么**。契约类内容以
-> [api-design.md](api-design.md) 第 7 节为准。
+> 五个模块的后端和前端页面均已实现。当前工作区有 36 个后端接口测试，其中账号 9 个、评论 10 个、管理 10 个、内容 7 个。
+> 接口字段与业务规则见 [API 设计](api-design.md)，分工见 [项目排期](progress.md)。
 
 ## 0. 一分钟了解现状
 
@@ -19,13 +16,14 @@ backend/
 │  │                          AdminAccountInitializer
 │  ├─ entity/  mapper/        7 张表的实体与 Mapper（**共享底座，别另建**）
 │  ├─ dto/                    VOs 与请求体
-│  ├─ service/                AuthService / CommentService / AdminService
+│  ├─ service/                AuthService / CommentService / AdminService / PostService / PostQueryService
 │  └─ controller/             AuthController / UserController
-│                             CommentController / AdminController
+│                             CommentController / AdminController / SectionController / PostController / SearchController
 ├─ src/main/resources/
 │  ├─ application.yml
 │  └─ db/01-schema.sql        建表（A 维护）
-│     db/02-seed.sql          种子数据（C 维护，A 先给了初版）
+│     db/02-seed.sql          种子数据（C 维护）
+│     db/03-post-created-index.sql   最新帖子索引
 └─ src/test/                  H2 接口测试，mvn test 直接跑，不需要 Docker
 ```
 
@@ -33,30 +31,16 @@ backend/
 
 **统一响应**：所有接口返回 `{code, message, data}`，HTTP 状态码恒为 200，前端只判断 `code`。
 
-### 0.1 边界：A 只做 ①④⑤，没碰 ②③
+### 0.1 模块边界
 
-**模块 ②（分区/发帖）和 ③（标签/检索）一行业务代码都没写**，`controller/`、`service/` 里也没有任何
-`SectionService`、`PostService`、`TagService`、`SearchService`。这两个模块完整归 C。
+| 成员 | 当前实现 |
+|---|---|
+| A | 账号、评论与管理服务，公共层、表结构、接口约定 |
+| B | 账号页、评论组件、后台管理、前端公共组件与 Mock |
+| C | `SectionController`、`PostController`、`SearchController`、`PostService`、`PostQueryService`，负责分区、帖子、标签和检索 |
+| D | 首页、分区、帖子详情与编辑、标签和检索页面，负责联调与交付 |
 
-但有 4 样东西名义上属于 C，A 为了"自己的代码能编译、能跑测试"先建了最小版本，**归属仍是 C，可自由改/替换**：
-
-| 文件 | A 为什么先建 | 归属与建议 |
-|---|---|---|
-| `backend/pom.xml`、`application.yml`、`BackendApplication`、`config/` | A 的 Controller 没有可编译工程就无法验证 | **C 接管**：加依赖、改数据源、调整分层都随意 |
-| `entity/`、`mapper/`（7 张表） | 由 A 负责的 DDL 直接派生，避免 C 重写时字段对不上 | **共享底座**：C 直接用，不要另建一套 |
-| `db/02-seed.sql` | docker 初始化需要占位，只放了 3 个分区 + 3 个标签示例 | **C 维护**：可整份替换 |
-| `docker-compose.yml` 的 db 挂载 | 单文件 `init.sql` 拆成 `01-schema` + `02-seed` | C 确认即可，只改了一行 |
-
-另外两处容易被误认为"抢了 ②"的地方，实际都属于 ⑤：
-
-- `AdminService` 里的**删帖**和**分区增删改**是模块⑤的管理能力（[api-design.md](api-design.md) 第 5 节）。
-- `CommentService` 只对 `t_post.comment_count` 做 +1/-N（决策 D1），不碰帖子的其它字段。
-
-C 待写的类（目前**目录里一个文件都没有**）：
-`SectionController/Service`、`PostController/Service`、`TagController/Service`、`SearchController/Service`
-（及其 `dto/`）。
-
----
+`PostService` 与管理端共用 `AdminService.deletePost` 清理关联数据。`CommentService` 同步维护 `t_post.comment_count`，包括一级楼层和楼中楼。帖子详情查询已实现浏览量递增。
 
 ## 1. 给 C（后端搭档）
 
@@ -86,7 +70,8 @@ public ApiResponse<PostVO> create(@Valid @RequestBody CreatePostReq req) { ... }
 | 你的接口 | 需要的注解 |
 |---|---|
 | `POST /api/posts` | `@RequireLogin` + `@RequireNotMuted` |
-| `PUT /api/posts/{id}`、`DELETE /api/posts/{id}` | `@RequireLogin` + `@RequireNotMuted` |
+| `PUT /api/posts/{id}` | `@RequireLogin` + `@RequireNotMuted` |
+| `DELETE /api/posts/{id}` | `@RequireLogin` |
 | `GET /api/sections`、`GET /api/sections/{id}/posts`、`GET /api/posts/{id}`、`GET /api/tags/**`、`GET /api/search` | 不需要（游客可看） |
 
 ### 1.3 "最热"排序直接用冗余列（已按 D1 拍板）
@@ -95,7 +80,7 @@ public ApiResponse<PostVO> create(@Valid @RequestBody CreatePostReq req) { ... }
 你的排序 SQL 直接写：
 
 ```sql
-ORDER BY (comment_count * 3 + view_count) DESC, id DESC
+ORDER BY (comment_count * 3 + view_count) DESC, created_at DESC, id DESC
 ```
 
 不要再写 `(SELECT COUNT(*) FROM t_comment ...)` 子查询。
@@ -107,24 +92,17 @@ ORDER BY (comment_count * 3 + view_count) DESC, id DESC
 - 用 `LambdaQueryWrapper` 而不是手写字符串条件，避免拼接错误。
 - 表结构改动必须先找 A：那是所有人的上游。
 
-### 1.5 数据库脚本的挂载方式变了（需要你确认）
+### 1.5 数据库初始化
 
-原来 `docker-compose.yml` 只挂一个 `db/init.sql`，现在拆成两个文件（A 的表结构 + C 的种子数据），
-所以改成挂**目录**：
-
-```yaml
-volumes:
-  - ./backend/src/main/resources/db:/docker-entrypoint-initdb.d:ro
-```
-
-MySQL 容器会按文件名顺序执行 `01-schema.sql`、`02-seed.sql`。
-`02-seed.sql` 归你，往里补分区/标签/演示帖都行，**不要动 01**。
+Compose 挂载 `backend/src/main/resources/db/` 目录。首次初始化时依次执行 `01-schema.sql`、`02-seed.sql`、`03-post-created-index.sql`。已有数据库的索引检查方法见 [后端说明](../backend/README.md)。
 
 ---
 
 ## 2. 给 B（前端搭档）
 
-### 2.1 登录态怎么接
+### 2.1 账号与登录态
+
+注册用户名仅允许 3～32 位英文字母、数字和下划线。注册密码和修改后的新密码为 8～32 位，不能全为空白。既有账号可继续用原密码登录。
 
 `POST /api/auth/login` 返回：
 
@@ -150,8 +128,7 @@ MySQL 容器会按文件名顺序执行 `01-schema.sql`、`02-seed.sql`。
 
 ### 2.3 评论组件（`CommentList.vue`）要吃的数据
 
-`GET /api/posts/{id}/comments?page=1&size=10` 返回**分页结构** `{list, total, page, size}`
-（与你的 `PageResult` 一致）：
+`GET /api/posts/{id}/comments?page=1&size=10` 使用 `CommentPage`，在通用分页字段上增加 `rootTotal`。
 
 ```jsonc
 {
@@ -165,14 +142,14 @@ MySQL 容器会按文件名顺序执行 `01-schema.sql`、`02-seed.sql`。
         "replyToNickname": "小B", "createdAt": "2026-07-01T11:05:00" }
     ]
   }],
-  "total": 2, "page": 1, "size": 10
+  "total": 2, "rootTotal": 1, "page": 1, "size": 10
 }
 ```
 
 要点：
 
-- `total` 是**评论总数（含楼中楼）**，你拿它显示"评论 N 条"和 `count-change` 是对的；
-  分页按一级楼层切分（楼中楼跟着所属楼层走，不单独翻页）。
+- `total` 统计全部评论，用于评论数展示和 `count-change`。分页器只接收一级楼层总数 `rootTotal`。
+- 后端先在数据库分页查询一级楼层，再批量读取本页回复和作者，按楼层聚合点赞数及当前用户点赞状态。
 - **楼中楼是嵌套的**，不需要二次请求，前端按 `replies` 缩进渲染即可。
 - 回复：`POST /api/comments/{floorId}/replies`，body `{content, replyToCommentId?}` ——
   你现在的写法（路径传 floorId、楼中楼二次回复时传 `replyToCommentId`）**完全正确**，
@@ -180,7 +157,7 @@ MySQL 容器会按文件名顺序执行 `01-schema.sql`、`02-seed.sql`。
 - 点赞：`POST /api/comments/{id}/like` 是 **toggle**，返回 `{liked, likeCount}`，
   **直接用返回值覆盖按钮状态**，不要自己 +1（否则连点两下会错）。
 - 删除自己的楼层会连带删除它的楼中楼（后端已处理），删完重新拉列表最稳。
-- `replyToNickname` 为空 = 直接回复楼层主。
+- 直接回复楼层时，`replyToNickname` 为楼层作者昵称。回复目标已删除时可能为空。
 
 ### 2.4 管理页要用的接口
 
@@ -188,7 +165,7 @@ MySQL 容器会按文件名顺序执行 `01-schema.sql`、`02-seed.sql`。
 |---|---|
 | 加载用户列表 | `GET /api/admin/users?keyword=&page=1&size=20` |
 | 加载待审核评论列表 | `GET /api/admin/comments?keyword=&page=1&size=20`（**已按你的 `AdminCommentRow` 补齐**） |
-| 禁言 / 解禁 | `POST /api/admin/users/{id}/mute`，body `{muted:true, hours:24}` 或 `{muted:false}` |
+| 禁言 / 解禁 | `POST /api/admin/users/{id}/mute`，body `{muted:true, hours:24}` 限时禁言，`{muted:true}` 永久禁言，`{muted:false}` 解禁。后两种操作清空截止时间。 |
 | 新建分区 | `POST /api/admin/sections`，body `{name, description, sortOrder}` |
 | 改分区 | `PUT /api/admin/sections/{id}` |
 | 删分区 | `DELETE /api/admin/sections/{id}` — **有帖子时会返回 40001**，弹窗要提示"先处理分区下的帖子" |
@@ -199,7 +176,7 @@ MySQL 容器会按文件名顺序执行 `01-schema.sql`、`02-seed.sql`。
 
 - 时间统一 `2026-07-01T10:00:00`，直接 `new Date(str)`。
 - `author` 只有 `{id, nickname}`；用户注销后 `nickname` 显示为"已注销用户"。
-- 分页返回 `{list, total, page, size}`。
+- 通用分页返回 `{list, total, page, size}`，评论区额外返回 `rootTotal`。
 
 ---
 
@@ -218,7 +195,8 @@ mvn test
 |---|---|
 | `AuthFlowTest` | 注册/登录/取 me/改昵称/改密码、重复用户名、密码错误、未登录、参数校验 |
 | `CommentFlowTest` | 发评论、回复楼中楼、列表结构、点赞 toggle、游客视角、级联删除、越权删除、评论计数 |
-| `AdminFlowTest` | 非管理员拦截、分区增删改、分区有帖子拒删、禁言后旧 token 失效、解禁、删他人评论、删帖级联、用户列表搜索、不能禁言自己 |
+| `AdminFlowTest` | 非管理员拦截、分区增删改、分区有帖子拒删、限时转永久禁言、解禁清空截止时间、删他人评论、删帖级联、用户列表搜索、不能禁言自己 |
+| `ContentFlowTest` | 发帖与标签、检索、排序、浏览量、删帖清理 |
 
 这些用例可以直接作为你的**接口测试基线**，把断言里的字段名抄进 Postman 集合。
 
@@ -227,7 +205,7 @@ mvn test
 1. **管理员账号不是 init.sql 里写死的**：后端启动时自动创建（`admin` / `admin123`，
    见 `application.yml` 的 `tagforum.admin`）。演示前改密码，或把 `init-enabled` 设为 false。
 2. **DB 初始化脚本变成目录挂载**（见 1.5），`docker compose up -d mysql` 会自动执行
-   `01-schema.sql` + `02-seed.sql`。
+   `01-schema.sql`、`02-seed.sql` 和 `03-post-created-index.sql`。
 
 ### 3.3 冒烟清单（演示前 10 分钟过一遍）
 
@@ -236,8 +214,8 @@ mvn test
 2. cd backend && mvn spring-boot:run
 3. POST /api/auth/login {admin, admin123} → 拿到 token
 4. POST /api/auth/register 一个普通用户 → 登录
-5. 普通用户 POST /api/posts/1/comments → 成功
-6. GET /api/posts/1/comments → 能看到楼层
+5. 创建带标签的帖子，通过搜索找到帖子并发布评论和回复
+6. GET /api/posts/{id}/comments → 核对 total、rootTotal 和 replies
 7. admin DELETE /api/admin/comments/{id} → 成功（验收链最后一步）
 ```
 
@@ -249,12 +227,9 @@ mvn test
 2. 改字段名/删字段/改语义：必须在周会说一声，并同步 B 的 TS 类型。
 3. 只新增字段：可以直接加，但要在文档里补一行。
 
-## 5. 已知未做（明确留给后续）
+## 5. 交付前核对
 
-| 项 | 归属 | 说明 |
-|---|---|---|
-| 帖子 / 分区 / 标签 / 检索接口 | C | 表、实体、Mapper 已就绪 |
-| 浏览量 +1 | C | `t_post.view_count` 已在库里，A 未写自增逻辑 |
-| 关键字检索索引 | C | 01-schema.sql 里只留了说明，方案由 C 定 |
-| 前端所有页面 | B / D | 后端接口已可用 |
-| Dockerfile / nginx.conf / CI | D（部署）、C（容器） | 仓库里还没有，第 4 周要补 |
+- 在 `frontend/.env.local` 中设置 `VITE_USE_MOCK=false`，使用真实后端和 MySQL 完成演示流程。
+- 用一层十条回复核对页数，切换限时、永久禁言和解禁后重新加载用户列表，核对截止时间。
+- 当前检索采用 `LIKE` 和分页。万级数据响应时间与移动端体验仍需在演示环境验证。
+- 前后端 Dockerfile、Nginx 配置与 CI 仍待补充。现有 Compose 可单独启动 MySQL。

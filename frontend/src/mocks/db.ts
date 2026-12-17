@@ -94,9 +94,9 @@ function seed(): MockDb {
   const users: DbUser[] = [
     { id: 1, username: 'admin', password: 'admin123', nickname: '管理员', role: 'ADMIN', muted: false, muteUntil: null, createdAt: localIso(90) },
     { id: 2, username: 'alice', password: 'alice123', nickname: '小 A', role: 'USER', muted: false, muteUntil: null, createdAt: localIso(80) },
-    { id: 3, username: 'bob', password: 'bob123', nickname: '小 B', role: 'USER', muted: false, muteUntil: null, createdAt: localIso(60) },
+    { id: 3, username: 'bob', password: 'bob12345', nickname: '小 B', role: 'USER', muted: false, muteUntil: null, createdAt: localIso(60) },
     { id: 4, username: 'carol', password: 'carol123', nickname: '小 C', role: 'USER', muted: true, muteUntil: null, createdAt: localIso(40) },
-    { id: 5, username: 'dave', password: 'dave123', nickname: '小 D', role: 'USER', muted: false, muteUntil: null, createdAt: localIso(20) },
+    { id: 5, username: 'dave', password: 'dave1234', nickname: '小 D', role: 'USER', muted: false, muteUntil: null, createdAt: localIso(20) },
   ]
 
   const sections: DbSection[] = [

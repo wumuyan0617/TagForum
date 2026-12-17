@@ -9,6 +9,7 @@ import type {
   AdminUser,
   ApiResponse,
   CommentItemData,
+  CommentPage,
   CreatePostPayload,
   LikeResult,
   LoginPayload,
@@ -25,6 +26,7 @@ import type {
   UserBrief,
   UserInfo,
 } from '@/api/types'
+import { passwordError, usernameError } from '@/utils/accountRules'
 import { loadDb, nowIso, saveDb } from './db'
 import type { DbComment, DbPost, DbSection, DbTag, DbUser } from './db'
 
@@ -104,7 +106,7 @@ function toUserInfo(user: DbUser): UserInfo {
     username: user.username,
     nickname: user.nickname,
     role: user.role,
-    muted: user.muted,
+    muted: isMutedNow(user),
     muteUntil: user.muteUntil,
   }
 }
@@ -137,9 +139,7 @@ function toTagBrief(tag: DbTag): TagBrief {
 }
 
 function commentCountOf(postId: number): number {
-  // 与评论区列表的 total 保持一致：按“楼层”计数，楼中楼不单独计数（待 A 确认口径）
-  return db.comments.filter((comment) => comment.postId === postId && comment.parentId === null)
-    .length
+  return db.comments.filter((comment) => comment.postId === postId).length
 }
 
 function toPostListItem(post: DbPost): PostListItem {
@@ -254,16 +254,12 @@ const routes: MockRoute[] = [
     pattern: /^\/auth\/register$/,
     handler: (ctx) => {
       const body = ctx.body as Partial<RegisterPayload>
-      const username = String(body.username ?? '').trim()
+      const username = String(body.username ?? '')
       const password = String(body.password ?? '')
-      const nickname = String(body.nickname ?? '').trim() || username
-
-      if (!/^[a-zA-Z0-9_]{3,32}$/.test(username)) {
-        throw new MockError(40001, '用户名需为 3-32 位字母、数字或下划线')
-      }
-      if (password.length < 8 || password.length > 32) {
-        throw new MockError(40001, '密码长度需为 8-32 位')
-      }
+      const nickname = String(body.nickname ?? '').trim()
+      const error = usernameError(username) || passwordError(password)
+      if (error) throw new MockError(40001, error)
+      if (!nickname) throw new MockError(40001, '昵称不能为空')
       if (nickname.length > 32) {
         throw new MockError(40001, '昵称最多 32 个字符')
       }
@@ -321,20 +317,21 @@ const routes: MockRoute[] = [
       const user = requireUser(ctx)
       const body = ctx.body as UpdateMePayload
 
-      if (typeof body.nickname === 'string') {
-        const nickname = body.nickname.trim()
+      const nickname = body.nickname?.trim()
+      if (nickname === undefined && body.newPassword == null) {
+        throw new MockError(40001, '没有需要修改的内容')
+      }
+      if (nickname !== undefined) {
         if (!nickname) throw new MockError(40001, '昵称不能为空')
         if (nickname.length > 32) throw new MockError(40001, '昵称最多 32 个字符')
-        user.nickname = nickname
       }
-
-      if (body.newPassword) {
-        if (!body.oldPassword) throw new MockError(40001, '请输入原密码')
+      if (body.newPassword != null) {
+        const error = passwordError(body.newPassword)
+        if (error) throw new MockError(40001, error)
         if (body.oldPassword !== user.password) throw new MockError(40001, '原密码不正确')
-        if (body.newPassword.length < 8) throw new MockError(40001, '新密码至少 8 位')
         user.password = body.newPassword
       }
-
+      if (nickname !== undefined) user.nickname = nickname
       return toUserInfo(user)
     },
   },
@@ -544,7 +541,7 @@ const routes: MockRoute[] = [
         .sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id - b.id)
       const paged = paginate(floors, ctx.query)
       const list = paged.list.map((floor) => toCommentItem(floor, ctx.user))
-      return { list, total: paged.total, page: paged.page, size: paged.size }
+      return { ...paged, list, total: commentCountOf(postId), rootTotal: paged.total } satisfies CommentPage
     },
   },
   {
@@ -578,13 +575,10 @@ const routes: MockRoute[] = [
       const content = readContent(ctx.body, 1000, '回复内容')
 
       const floorId = target.parentId ?? target.id
-      const bodyReplyTo = Number(ctx.body.replyToCommentId ?? 0)
-      const replyToId =
-        bodyReplyTo && db.comments.some((item) => item.id === bodyReplyTo && (item.parentId ?? item.id) === floorId)
-          ? bodyReplyTo
-          : target.parentId
-            ? target.id
-            : null
+      const replyToId = Number(ctx.body.replyToCommentId ?? target.id)
+      if (!db.comments.some((item) => item.id === replyToId && (item.parentId ?? item.id) === floorId)) {
+        throw new MockError(40001, '回复目标不属于该楼层')
+      }
 
       const reply: DbComment = {
         id: (db.seq.comment += 1),
@@ -619,9 +613,9 @@ const routes: MockRoute[] = [
     handler: (ctx, params) => {
       const user = requireUser(ctx)
       const commentId = Number(params[0])
-      if (!db.comments.some((comment) => comment.id === commentId)) {
-        throw new MockError(40401, '评论不存在')
-      }
+      const floor = db.comments.find((comment) => comment.id === commentId)
+      if (!floor) throw new MockError(40401, '评论不存在')
+      if (floor.parentId !== null) throw new MockError(40001, '楼中楼不支持点赞，请点赞所属楼层')
       const index = db.likes.findIndex(
         (like) => like.commentId === commentId && like.userId === user.id,
       )
@@ -754,7 +748,8 @@ const routes: MockRoute[] = [
       const admin = requireAdmin(ctx)
       const target = db.users.find((user) => user.id === Number(params[0]))
       if (!target) throw new MockError(40401, '用户不存在')
-      if (target.role === 'ADMIN' && target.id !== admin.id) {
+      if (target.id === admin.id) throw new MockError(40001, '不能对自己禁言')
+      if (target.role === 'ADMIN') {
         throw new MockError(40301, '不能禁言其他管理员')
       }
       const body = ctx.body as { muted?: unknown; hours?: unknown }
@@ -778,7 +773,6 @@ const routes: MockRoute[] = [
     method: 'GET',
     pattern: /^\/admin\/comments$/,
     handler: (ctx) => {
-      // ⚠️ 临时实现：api-design 未定义该接口，等 A 补 GET /api/admin/comments
       requireAdmin(ctx)
       const keyword = String(ctx.query.get('keyword') ?? '').trim().toLowerCase()
       let rows = db.comments.map((comment) => ({

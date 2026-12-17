@@ -5,8 +5,8 @@ import com.tagforum.backend.common.annotation.RequireLogin;
 import com.tagforum.backend.common.annotation.RequireNotMuted;
 import com.tagforum.backend.dto.CommentCreateReq;
 import com.tagforum.backend.dto.CommentVO;
+import com.tagforum.backend.dto.CommentPageVO;
 import com.tagforum.backend.dto.LikeVO;
-import com.tagforum.backend.dto.PageVO;
 import com.tagforum.backend.dto.ReplyCreateReq;
 import com.tagforum.backend.dto.ReplyVO;
 import com.tagforum.backend.service.CommentService;
@@ -35,12 +35,12 @@ public class CommentController {
 
     /**
      * 楼层列表：一级楼层分页返回，楼中楼嵌在 replies 里。
-     * 返回结构与 B 的 PageResult 一致：{@code {list, total, page, size}}。
+     * 评论数用 total，分页用 rootTotal。
      */
     @GetMapping("/posts/{postId}/comments")
-    public ApiResponse<PageVO<CommentVO>> list(@PathVariable Long postId,
-                                               @RequestParam(defaultValue = "1") long page,
-                                               @RequestParam(defaultValue = "20") long size) {
+    public ApiResponse<CommentPageVO> list(@PathVariable Long postId,
+                                           @RequestParam(defaultValue = "1") long page,
+                                           @RequestParam(defaultValue = "20") long size) {
         return ApiResponse.ok(commentService.listByPost(postId, page, size));
     }
 

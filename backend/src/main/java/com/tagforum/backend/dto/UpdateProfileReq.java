@@ -1,5 +1,6 @@
 package com.tagforum.backend.dto;
 
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 /**
@@ -14,7 +15,8 @@ public record UpdateProfileReq(
 
         String oldPassword,
 
-        @Size(min = 6, max = 32, message = "新密码长度需在 6~32 之间")
+        @Size(min = 8, max = 32, message = "新密码长度需在 8~32 之间")
+        @Pattern(regexp = "(?sU).*\\S.*", message = "新密码不能全为空白")
         String newPassword
 ) {
 }

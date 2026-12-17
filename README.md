@@ -45,7 +45,7 @@ TagForum/
 
 ## 快速开始
 
-> **当前进度**：后端模块 ①②③④⑤ 与前端的全部页面**均已合入 `main`**，29 个接口测试全部通过。
+> **当前进度**：后端模块 ①②③④⑤ 与前端的全部页面**均已合入 `main`**，后端包含 36 个接口测试。
 > 建表脚本在 `backend/src/main/resources/db/`。
 > 详见 [backend/README.md](backend/README.md)、[frontend/README.md](frontend/README.md) 与 [docs/handoff-a.md](docs/handoff-a.md)。
 
@@ -62,7 +62,7 @@ mvn spring-boot:run          # http://localhost:8080/api
 #    首次启动自动创建管理员 admin / admin123，演示前请改密码
 #    只想验证后端：mvn test（用 H2，不需要 Docker）
 
-# 3) 初始化并启动前端（详见 frontend/README.md）
+# 3) 初始化并启动前端。真实联调时在 frontend/.env.local 中设置 VITE_USE_MOCK=false
 cd ../frontend
 npm install
 npm run dev                  # http://localhost:5173

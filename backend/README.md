@@ -11,7 +11,7 @@
 | 模块⑤ 管理（分区/删帖删评/禁言/用户列表） | A | ✅ 完成 |
 | 模块② 分区与发帖 | C | ✅ 分区列表、帖子 CRUD、标签绑定 |
 | 模块③ 标签与检索 | C | ✅ 热门标签、标签聚合、组合检索 |
-| 接口测试（H2，不依赖 Docker） | A / C | ✅ 4 个测试类 |
+| 接口测试（H2，不依赖 Docker） | A / C | ✅ 4 个测试类，36 个用例 |
 
 交接细节见 [../docs/handoff-a.md](../docs/handoff-a.md)，契约以 [../docs/api-design.md](../docs/api-design.md) 为准。
 
@@ -51,9 +51,9 @@ mvn test
 
 | 测试类 | 覆盖 |
 |---|---|
-| `AuthFlowTest` | 注册、登录、me、改昵称/密码、重复用户名、未登录、参数校验 |
-| `CommentFlowTest` | 发评论、楼中楼、列表结构、点赞 toggle、游客视角、级联删除、越权、计数 |
-| `AdminFlowTest` | 权限拦截、分区增删改、禁言后旧 token 失效、删他人评论、删帖级联、用户搜索 |
+| `AuthFlowTest` | 注册、登录、me、改昵称/密码、重复用户名、未登录、用户名字符与密码长度校验 |
+| `CommentFlowTest` | 发评论、楼中楼、一级楼层分页与评论总数、跨页点赞统计、点赞 toggle、游客视角、级联删除、越权、计数 |
+| `AdminFlowTest` | 权限拦截、分区增删改、限时转永久禁言、解禁后清空截止时间、禁言后旧 token 不能发言、删他人评论、删帖级联、用户搜索 |
 | `ContentFlowTest` | 分区与发帖闭环、标签与检索、分页和排序、浏览计数、权限与删帖清理 |
 
 ## 目录结构
@@ -106,5 +106,5 @@ public class PostController {
 
 - 当前登录用户：`CurrentUser.requireId()` / `CurrentUser.get()`，**不要自己解析 token**。
 - 出错：`throw new BizException(ErrorCode.NOT_FOUND, "帖子不存在")`，不要自己拼响应。
-- 分页：`PageVO.of(list, total, page, size)`。
+- 通用分页使用 `PageVO.of(list, total, page, size)`。帖子评论使用 `CommentPageVO`，`total` 统计全部评论，`rootTotal` 统计一级楼层。
 - 表结构改动先找 A（DDL 是所有人的上游）。

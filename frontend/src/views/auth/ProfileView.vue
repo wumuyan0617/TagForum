@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 import { ApiError } from '@/api/request'
 import { useUserStore } from '@/stores/user'
 import { formatMuteUntil } from '@/utils/format'
+import { passwordError as validatePassword } from '@/utils/accountRules'
 import { toast } from '@/utils/toast'
 
 const router = useRouter()
@@ -52,10 +53,8 @@ async function savePassword(): Promise<void> {
     passwordError.value = '请输入原密码'
     return
   }
-  if (passwordForm.newPassword.length < 8) {
-    passwordError.value = '新密码至少 8 位'
-    return
-  }
+  passwordError.value = validatePassword(passwordForm.newPassword)
+  if (passwordError.value) return
   if (passwordForm.newPassword !== passwordForm.confirmPassword) {
     passwordError.value = '两次输入的新密码不一致'
     return
@@ -151,7 +150,7 @@ async function handleLogout(): Promise<void> {
             class="input"
             type="password"
             autocomplete="new-password"
-            placeholder="至少 8 位"
+            placeholder="8-32 位"
           />
         </div>
         <div class="field">

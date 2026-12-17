@@ -4,14 +4,14 @@ import type {
   CreateCommentPayload,
   LikeResult,
   PageQuery,
-  PageResult,
+  CommentPage,
   ReplyItem,
   ReplyPayload,
 } from './types'
 
 /** 模块④ 评论、楼中楼与点赞 —— 成员 B 负责 */
 export const getComments = (postId: number, params: PageQuery = {}) =>
-  api.get<PageResult<CommentItemData>>(`/posts/${postId}/comments`, params)
+  api.get<CommentPage>(`/posts/${postId}/comments`, params)
 
 export const createComment = (postId: number, payload: CreateCommentPayload) =>
   api.post<CommentItemData>(`/posts/${postId}/comments`, payload)

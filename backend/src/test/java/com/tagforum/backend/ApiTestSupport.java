@@ -38,7 +38,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Transactional
 abstract class ApiTestSupport {
 
-    protected static final String PASSWORD = "123456";
+    protected static final String PASSWORD = "12345678";
 
     @Autowired
     protected MockMvc mockMvc;
@@ -57,7 +57,7 @@ abstract class ApiTestSupport {
     @Autowired
     protected PasswordEncoder passwordEncoder;
 
-    /** 直接造一个已启用账号（密码固定 123456）。 */
+    /** 直接造一个已启用账号（密码固定 12345678）。 */
     protected User newUser(String username, String role) {
         User user = new User();
         user.setUsername(username);

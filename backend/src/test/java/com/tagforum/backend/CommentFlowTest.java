@@ -149,6 +149,8 @@ class CommentFlowTest extends ApiTestSupport {
                 .andExpect(status().isOk())
                 .andReturn();
         assertThat(body(list).path("data").path("list")).isEmpty();
+        assertThat(body(list).at("/data/rootTotal").intValue()).isZero();
+        assertThat(body(list).at("/data/total").intValue()).isZero();
         assertThat(postMapper.selectById(post.getId()).getCommentCount()).isZero();
     }
 
@@ -214,5 +216,56 @@ class CommentFlowTest extends ApiTestSupport {
                 .andExpect(status().isOk())
                 .andReturn();
         return body(result).path("data").path("id").asLong();
+    }
+
+    @Test
+    @DisplayName("一层十条回复只占一页，越界查询保留两个计数")
+    void repliesDoNotAddPages() throws Exception {
+        long root = createComment(token, "楼层");
+        for (int i = 0; i < 10; i++) {
+            mockMvc.perform(post("/comments/{id}/replies", root)
+                            .header("Authorization", bearer(otherToken))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(json(Map.of("content", "回复" + i))))
+                    .andExpect(jsonPath("$.code").value(0));
+        }
+        String path = "/posts/" + post.getId() + "/comments?size=10&page=";
+        mockMvc.perform(get(path + 1))
+                .andExpect(jsonPath("$.data.total").value(11))
+                .andExpect(jsonPath("$.data.rootTotal").value(1))
+                .andExpect(jsonPath("$.data.list.length()").value(1))
+                .andExpect(jsonPath("$.data.list[0].replies.length()").value(10));
+        mockMvc.perform(get(path + 2))
+                .andExpect(jsonPath("$.data.total").value(11))
+                .andExpect(jsonPath("$.data.rootTotal").value(1))
+                .andExpect(jsonPath("$.data.list").isEmpty());
+    }
+
+    @Test
+    @DisplayName("跨页只返回本页楼层和回复，点赞统计区分用户")
+    void pageScopedRepliesAndLikes() throws Exception {
+        long first = createComment(token, "第一页");
+        long second = createComment(otherToken, "第二页");
+        mockMvc.perform(post("/comments/{id}/replies", second)
+                        .header("Authorization", bearer(token)).contentType(MediaType.APPLICATION_JSON)
+                        .content(json(Map.of("content", "只在第二页"))))
+                .andExpect(jsonPath("$.code").value(0));
+        for (String who : new String[]{token, otherToken}) {
+            mockMvc.perform(post("/comments/{id}/like", second).header("Authorization", bearer(who)))
+                    .andExpect(jsonPath("$.code").value(0));
+        }
+        String path = "/posts/" + post.getId() + "/comments?size=1&page=";
+        mockMvc.perform(get(path + 1).header("Authorization", bearer(token)))
+                .andExpect(jsonPath("$.data.list.length()").value(1))
+                .andExpect(jsonPath("$.data.list[0].id").value(first))
+                .andExpect(jsonPath("$.data.list[0].replies").isEmpty())
+                .andExpect(jsonPath("$.data.list[0].likeCount").value(0));
+        mockMvc.perform(get(path + 2).header("Authorization", bearer(token)))
+                .andExpect(jsonPath("$.data.total").value(3))
+                .andExpect(jsonPath("$.data.rootTotal").value(2))
+                .andExpect(jsonPath("$.data.list[0].id").value(second))
+                .andExpect(jsonPath("$.data.list[0].replies[0].content").value("只在第二页"))
+                .andExpect(jsonPath("$.data.list[0].likeCount").value(2))
+                .andExpect(jsonPath("$.data.list[0].liked").value(true));
     }
 }

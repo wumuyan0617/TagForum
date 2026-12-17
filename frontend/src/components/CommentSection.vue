@@ -32,6 +32,7 @@ const userStore = useUserStore()
 const comments = ref<CommentItemData[]>([])
 const loading = ref(false)
 const total = ref(0)
+const rootTotal = ref(0)
 const page = ref(1)
 const size = ref(10)
 
@@ -48,21 +49,33 @@ const deleting = ref(false)
 
 const highlightId = ref<number | null>(null)
 
+// 快速切页或切换帖子时，只接收最后发出的请求。
+let loadId = 0
 async function load(): Promise<void> {
+  const id = ++loadId
   loading.value = true
   try {
-    const result = await getComments(props.postId, { page: page.value, size: size.value })
+    let result = await getComments(props.postId, { page: page.value, size: size.value })
+    if (id !== loadId) return
+    // 删除末页最后一层时回到有效页。删除楼中楼不会影响页数。
+    const lastPage = Math.max(1, Math.ceil(result.rootTotal / result.size))
+    if (result.page > lastPage) {
+      result = await getComments(props.postId, { page: lastPage, size: size.value })
+      if (id !== loadId) return
+    }
+    rootTotal.value = result.rootTotal
     comments.value = result.list
     total.value = result.total
     page.value = result.page
     emit('count-change', result.total)
   } catch (error) {
-    if (error instanceof ApiError && error.code === 40401) {
+    if (id === loadId && error instanceof ApiError && error.code === 40401) {
       comments.value = []
       total.value = 0
+      rootTotal.value = 0
     }
   } finally {
-    loading.value = false
+    if (id === loadId) loading.value = false
   }
 }
 
@@ -115,7 +128,7 @@ async function submit(): Promise<void> {
   try {
     const created = await createComment(props.postId, { content: value })
     content.value = ''
-    page.value = 1
+    page.value = Math.ceil((rootTotal.value + 1) / size.value)
     await load()
     flash(created.id)
     toast('评论已发布', 'success')
@@ -204,9 +217,6 @@ async function confirmDelete(): Promise<void> {
     await deleteComment(target.id)
     deleteOpen.value = false
     deleteTarget.value = null
-    if (comments.value.length === 1 && page.value > 1) {
-      page.value -= 1
-    }
     await load()
     toast('评论已删除', 'success')
   } catch (error) {
@@ -301,11 +311,11 @@ function changeSize(next: number): void {
       @delete="askDelete"
     />
 
-    <div v-if="total > size" class="comments__pager">
+    <div v-if="rootTotal > size" class="comments__pager">
       <AppPager
         :page="page"
         :size="size"
-        :total="total"
+        :total="rootTotal"
         :page-sizes="[5, 10, 20]"
         @update:page="changePage"
         @update:size="changeSize"

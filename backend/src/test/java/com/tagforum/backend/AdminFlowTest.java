@@ -226,4 +226,37 @@ class AdminFlowTest extends ApiTestSupport {
                 .andReturn();
         assertThat(body(result).path("code").asInt()).isEqualTo(40001);
     }
+
+    @Test
+    @DisplayName("限时转永久禁言，重新读取时无截止时间")
+    void timedToPermanentMute() throws Exception {
+        startTimedMute();
+        changeMute(Map.of("muted", true));
+        User stored = userMapper.selectById(member.getId());
+        assertThat(stored.isMutedNow()).isTrue();
+        assertThat(stored.getMuteUntil()).isNull();
+    }
+
+    @Test
+    @DisplayName("限时禁言后解禁，清空已保存的截止时间")
+    void unmuteClearsDeadline() throws Exception {
+        startTimedMute();
+        changeMute(Map.of("muted", false));
+        User stored = userMapper.selectById(member.getId());
+        assertThat(stored.isMutedNow()).isFalse();
+        assertThat(stored.getMuteUntil()).isNull();
+    }
+
+    private void startTimedMute() throws Exception {
+        changeMute(Map.of("muted", true, "hours", 1));
+        assertThat(userMapper.selectById(member.getId()).getMuteUntil()).isNotNull();
+    }
+
+    private void changeMute(Map<String, Object> request) throws Exception {
+        MvcResult result = mockMvc.perform(post("/admin/users/{id}/mute", member.getId())
+                        .header("Authorization", bearer(adminToken))
+                        .contentType(MediaType.APPLICATION_JSON).content(json(request)))
+                .andExpect(status().isOk()).andReturn();
+        assertThat(body(result).get("code").asInt()).isZero();
+    }
 }

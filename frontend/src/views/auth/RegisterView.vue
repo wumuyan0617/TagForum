@@ -3,6 +3,7 @@ import { reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ApiError } from '@/api/request'
 import { useUserStore } from '@/stores/user'
+import { passwordError, usernameError } from '@/utils/accountRules'
 import { toast } from '@/utils/toast'
 
 const router = useRouter()
@@ -20,12 +21,12 @@ const showPassword = ref(false)
 
 function validate(): string {
   const username = form.username.trim()
-  if (!/^[a-zA-Z0-9_]{3,32}$/.test(username)) {
-    return '用户名需为 3-32 位字母、数字或下划线'
-  }
+  const invalidUsername = usernameError(username)
+  if (invalidUsername) return invalidUsername
   if (!form.nickname.trim()) return '请填写昵称'
   if (form.nickname.trim().length > 32) return '昵称最多 32 个字符'
-  if (form.password.length < 8 || form.password.length > 32) return '密码长度需为 8-32 位'
+  const invalidPassword = passwordError(form.password)
+  if (invalidPassword) return invalidPassword
   if (form.password !== form.confirmPassword) return '两次输入的密码不一致'
   return ''
 }

@@ -28,7 +28,7 @@
 
 **认证**：登录成功返回 JWT，后续请求头带 `Authorization: Bearer <token>`。标注 🔒 的接口需登录，标注 👑 的需管理员角色。
 
-**分页**：列表接口统一用 `page`（从 1 开始）、`size`（默认 20），返回 `data: { list: [...], total, page, size }`。
+**分页**：列表接口统一用 `page`（从 1 开始）、`size`（默认 20），返回 `data: { list: [...], total, page, size }`。帖子评论额外返回 `rootTotal`，见第 4 节。
 
 ---
 
@@ -43,6 +43,10 @@
 | PUT | `/api/users/me` 🔒 | 修改昵称 / 密码 |
 
 **POST /api/auth/register**
+
+用户名为 3～32 位英文字母、数字或下划线，昵称必填且最多 32 位。注册密码和新密码均为 8～32 位，不能全为空白。校验失败返回 `40001`。
+
+`PUT /api/users/me` 修改密码时同时提交 `oldPassword` 和 `newPassword`。仅修改昵称时只需提交 `nickname`。登录和原密码校验兼容已有账号。
 
 ```jsonc
 // 请求
@@ -136,7 +140,9 @@
 
 **GET /api/posts/{id}/comments?page=1&size=10**
 
-返回标准分页结构 `{list, total, page, size}`；`list` 是一级楼层，楼中楼嵌在 `replies` 里。
+返回 `{list, total, rootTotal, page, size}`。`list` 为当前页的一级楼层，按 `createdAt`、`id` 升序排列，楼中楼嵌在 `replies` 中。`total` 包含回复，`rootTotal` 只计一级楼层。分页器按 `ceil(rootTotal / size)` 计算页数。
+
+例如一层有 10 条回复且每页 10 层时，`total=11`，`rootTotal=1`，只有一页。请求超出范围的页码时，`list` 为空，两个计数保持不变。
 
 ```jsonc
 // data.list 元素（一级楼层）
@@ -192,7 +198,7 @@
 // 响应 data：{ "id": 7, "nickname": "小D", "muted": true, "muteUntil": null }
 ```
 
-被禁言用户调用发帖 / 评论接口返回 `40302`。
+永久禁言和解禁均清空 `muteUntil`，避免沿用上次限时禁言的截止时间。被禁言用户调用发帖 / 评论接口返回 `40302`。
 
 ---
 
@@ -260,9 +266,9 @@
 
 - 时间字段统一 ISO-8601 字符串，如 `2026-07-01T10:00:00`（前端直接 `new Date()` 或 dayjs 均可）。
 - `author` 对象只有 `{id, nickname}`；用户已注销时 `nickname` 为 `"已注销用户"`。
-- `GET /api/posts/{id}/comments` 返回**分页结构** `{list, total, page, size}`：
+- `GET /api/posts/{id}/comments` 返回**分页结构** `{list, total, rootTotal, page, size}`：
   `list` 是当前页的一级楼层（楼中楼嵌在 `replies` 里），
-  `total` 是**评论总数（含楼中楼）**，可直接用于"评论 N 条"的展示。
+  `total` 是**评论总数（含楼中楼）**，用于展示评论数。`rootTotal` 是一级楼层总数，用于分页。
 - 用户对象（`me` / 登录 / 注册）返回 `{id, username, nickname, role, muted, muteUntil}`，
   `muted` 表示当前是否真的处于禁言期（到期自动为 false）。
 - 点赞接口返回 `{liked, likeCount}`，前端直接用返回值覆盖按钮状态，不要自己 +1。

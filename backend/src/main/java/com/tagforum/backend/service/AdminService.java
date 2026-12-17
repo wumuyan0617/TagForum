@@ -208,7 +208,11 @@ public class AdminService {
             user.setStatus(AccountConst.STATUS_NORMAL);
             user.setMuteUntil(null);
         }
-        userMapper.updateById(user);
+        // 解禁和永久禁言都必须显式写入 NULL，避免沿用之前的截止时间。
+        userMapper.update(null, Wrappers.<User>lambdaUpdate()
+                .eq(User::getId, userId)
+                .set(User::getStatus, user.getStatus())
+                .set(User::getMuteUntil, user.getMuteUntil()));
         return AdminUserVO.of(user);
     }
 

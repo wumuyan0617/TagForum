@@ -1,5 +1,7 @@
 # C 的开工清单（模块 ②③）
 
+> 本文保留开发初期的任务拆解。模块 ②③ 已实现，当前状态见 [后端说明](../backend/README.md)。
+
 > 写给 C：你负责 ② 分区与发帖、③ 标签与检索，共 **9 个接口**。
 > 后端骨架、7 张表的实体与 Mapper、公共层已经由 A 建好（在 `feat/backend-a-core` 分支），
 > 你**不需要**再搭工程、也不用再写实体/Mapper，直接写 Controller / Service / DTO 即可。
@@ -164,7 +166,7 @@ w.orderByDesc(...);   // new: created_at；hot: 用 .last("ORDER BY (comment_cou
 
 ```bash
 # 1) 不需要 Docker，直接跑
-cd backend && mvn test          # 当前 29 个用例不能被你改红（A 22 + C 7）
+cd backend && mvn test          # 运行后端全部回归用例
 
 # 2) 起真实服务（需要 MySQL）
 docker compose up -d mysql
@@ -180,7 +182,7 @@ mvn spring-boot:run             # http://localhost:8080/api
 | 发帖选 4 个标签 | `40001` |
 | 发帖选 2 个标签（1 旧 1 新） | `code=0`，返回里 `tags` 有两个 |
 | 别人删我的帖 | `40301` |
-| 被禁言用户发帖 | `40302`（先用 admin 禁言自己） |
+| 被禁言用户发帖 | `40302`（用管理员禁言普通测试账号） |
 | `GET /api/posts/{id}` 连续两次 | `viewCount` 每次 +1 |
 | `sort=hot` | 评论多的帖子排前面 |
 | `GET /api/search?keyword=配置` | 标题或正文含"配置"的帖子都能搜到 |

@@ -11,6 +11,7 @@ npm run dev          # http://localhost:5173
 npm run build        # vue-tsc 类型检查 + 生产构建（dist/）
 npm run preview      # 预览 dist
 npm run typecheck    # 只做类型检查
+npm test             # Mock 回归测试，覆盖账号规则、评论分页、禁言切换
 ```
 
 ## 目录结构（已落地）
@@ -40,7 +41,7 @@ frontend/
 
 ## Mock 数据
 
-- 默认开启；数据存在 `localStorage` 的 `tagforum.mock.db.v2`，刷新不丢，删除该 key 即恢复种子数据。
+- 默认开启；数据存在 `localStorage` 的 `tagforum.mock.db.v2`，刷新保留数据。下表适用于新初始化的 Mock 数据，已有浏览器保留原账号设置。
 - 关闭：把 `.env.example` 复制为 `.env.local`，写 `VITE_USE_MOCK=false`，真实请求会走 Vite 代理到 `localhost:8080`。
 - 测试账号：
 
@@ -48,9 +49,9 @@ frontend/
 |---|---|---|
 | admin | admin123 | 管理员 |
 | alice | alice123 | 普通用户 |
-| bob | bob123 | 普通用户 |
+| bob | bob12345 | 普通用户 |
 | carol | carol123 | 已禁言（用于验证 40302） |
-| dave | dave123 | 普通用户 |
+| dave | dave1234 | 普通用户 |
 
 - Mock 覆盖 `docs/api-design.md` 的全部接口（含 `GET /api/admin/comments`、`GET /api/tags?keyword=`）。
 - 注意：上面这些测试账号是 **Mock 内置**的；接真实后端时只有启动自动创建的 `admin / admin123`，其他账号需要自己注册。
@@ -82,4 +83,5 @@ frontend/
 3. ✅ `GET /api/tags?keyword=` 已补：后端 SearchController + Mock + TagSelector 均已接（空关键词退化为热门）。
 4. ✅ `GET /api/admin/comments` 已写入契约并实现。
 5. ✅ 楼中楼口径冻结：**楼中楼不支持点赞**（后端对楼中楼 id 返回 40001）；楼中楼随楼层返回、无独立分页；删除一级楼层级联删楼中楼并按实际条数扣 `commentCount`。
-6. ✅ `commentCount` 口径：全部评论数（含楼中楼），与评论区 `total` 一致；后端冗余列同步维护。
+6. `commentCount` 和评论区 `total` 都包含楼中楼。`CommentSection` 只使用 `rootTotal` 计算页数，楼中楼随所属楼层加载。
+7. 注册用户名限 3～32 位英文字母、数字或下划线。注册和改密时密码长度为 8～32 位，不能全为空白。表单与 Mock 共用 `src/utils/accountRules.ts`。

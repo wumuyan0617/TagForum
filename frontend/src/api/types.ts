@@ -141,6 +141,11 @@ export interface ReplyItem {
   createdAt: string
 }
 
+/** total 包含所有回复，rootTotal 只统计一级楼层。 */
+export interface CommentPage extends PageResult<CommentItemData> {
+  rootTotal: number
+}
+
 export interface CommentItemData {
   id: number
   postId: number

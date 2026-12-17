@@ -1,19 +1,21 @@
 package com.tagforum.backend.service;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.tagforum.backend.common.BizException;
 import com.tagforum.backend.common.CurrentUser;
 import com.tagforum.backend.common.ErrorCode;
 import com.tagforum.backend.dto.AuthorVO;
 import com.tagforum.backend.dto.CommentVO;
+import com.tagforum.backend.dto.CommentPageVO;
 import com.tagforum.backend.dto.LikeVO;
-import com.tagforum.backend.dto.PageVO;
 import com.tagforum.backend.dto.ReplyVO;
 import com.tagforum.backend.entity.Comment;
 import com.tagforum.backend.entity.CommentLike;
 import com.tagforum.backend.entity.Post;
 import com.tagforum.backend.entity.User;
 import com.tagforum.backend.mapper.CommentLikeMapper;
+import com.tagforum.backend.mapper.CommentLikeMapper.LikeStats;
 import com.tagforum.backend.mapper.CommentMapper;
 import com.tagforum.backend.mapper.PostMapper;
 import com.tagforum.backend.mapper.UserMapper;
@@ -23,20 +25,16 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
 
 /**
  * 模块④：评论、楼中楼与点赞。
  *
- * <p>性能要点：列表接口固定只查 3 次库（评论、作者、点赞），
- * 楼中楼在内存里按 parentId 分组，不要"每条楼层再查一次回复"（N+1）。
+ * <p>先分页查询一级楼层，再按当前页批量加载回复、作者和点赞统计。
  *
  * <p>计数要点（设计决策 D1）：评论增删时同步维护 {@code t_post.comment_count}，
  * 供 C 的"最热"排序直接使用。
@@ -59,70 +57,65 @@ public class CommentService {
         this.userMapper = userMapper;
     }
 
-    /**
-     * 楼层列表：一级楼层按时间正序分页，楼中楼嵌在 replies 里。未登录也能看（liked 恒为 false）。
-     *
-     * <p>分页说明：{@code total} 是**评论总数（含楼中楼）**，前端拿它显示"评论"数量；
-     * 分页按一级楼层切分（楼中楼跟着所属楼层走，不单独翻页）。
-     */
-    public PageVO<CommentVO> listByPost(Long postId, long page, long size) {
+    /** 一级楼层按时间正序分页，楼中楼跟随所属楼层。 */
+    @Transactional(readOnly = true)
+    public CommentPageVO listByPost(Long postId, long page, long size) {
         long current = Math.max(page, 1);
         long pageSize = size <= 0 ? 20 : Math.min(size, 100);
-
-        List<Comment> all = commentMapper.selectList(Wrappers.<Comment>lambdaQuery()
-                .eq(Comment::getPostId, postId)
-                .orderByAsc(Comment::getCreatedAt)
-                .orderByAsc(Comment::getId));
-        if (all.isEmpty()) {
-            return PageVO.of(List.of(), 0, current, pageSize);
+        long total = commentMapper.selectCount(Wrappers.<Comment>lambdaQuery()
+                .eq(Comment::getPostId, postId));
+        if (total == 0) {
+            return new CommentPageVO(List.of(), 0, 0, current, pageSize);
         }
 
-        Map<Long, Comment> byId = new HashMap<>();
-        Set<Long> userIds = new HashSet<>();
-        Set<Long> commentIds = new HashSet<>();
-        for (Comment c : all) {
-            byId.put(c.getId(), c);
-            commentIds.add(c.getId());
-            if (c.getUserId() != null) {
-                userIds.add(c.getUserId());
-            }
+        Page<Comment> roots = commentMapper.selectPage(new Page<>(current, pageSize),
+                Wrappers.<Comment>lambdaQuery()
+                        .eq(Comment::getPostId, postId)
+                        .isNull(Comment::getParentId)
+                        .orderByAsc(Comment::getCreatedAt, Comment::getId));
+        if (roots.getRecords().isEmpty()) {
+            return new CommentPageVO(List.of(), total, roots.getTotal(), current, pageSize);
         }
 
-        Map<Long, User> users = loadUsers(userIds);
-        Map<Long, Long> likeCounts = loadLikeCounts(commentIds);
-        Set<Long> likedIds = loadLikedIds(commentIds);
+        List<Long> rootIds = roots.getRecords().stream().map(Comment::getId).toList();
+        List<Comment> replies = commentMapper.selectList(Wrappers.<Comment>lambdaQuery()
+                .in(Comment::getParentId, rootIds)
+                .orderByAsc(Comment::getCreatedAt, Comment::getId));
 
-        Map<Long, List<Comment>> children = new LinkedHashMap<>();
-        for (Comment c : all) {
-            if (c.getParentId() != null) {
-                children.computeIfAbsent(c.getParentId(), k -> new ArrayList<>()).add(c);
-            }
+        Map<Long, Long> authorIds = new HashMap<>();
+        roots.getRecords().forEach(c -> authorIds.put(c.getId(), c.getUserId()));
+        replies.forEach(c -> authorIds.put(c.getId(), c.getUserId()));
+        Map<Long, AuthorVO> authors = new HashMap<>();
+        userMapper.selectList(Wrappers.<User>lambdaQuery()
+                .select(User::getId, User::getNickname)
+                .in(User::getId, new HashSet<>(authorIds.values())))
+                .forEach(user -> authors.put(user.getId(), new AuthorVO(user.getId(), user.getNickname())));
+
+        Map<Long, List<ReplyVO>> children = new HashMap<>();
+        for (Comment reply : replies) {
+            Long to = authorIds.get(reply.getReplyToCommentId());
+            children.computeIfAbsent(reply.getParentId(), k -> new ArrayList<>())
+                    .add(new ReplyVO(reply.getId(), postId, reply.getContent(),
+                            author(authors, reply.getUserId()),
+                            to == null ? null : author(authors, to).nickname(), reply.getCreatedAt()));
         }
 
+        Map<Long, LikeStats> stats = new HashMap<>();
+        commentLikeMapper.statsByComment(rootIds, CurrentUser.id())
+                .forEach(row -> stats.put(row.commentId(), row));
         List<CommentVO> result = new ArrayList<>();
-        for (Comment root : all) {
-            if (root.getParentId() != null) {
-                continue;
-            }
-            List<ReplyVO> replies = new ArrayList<>();
-            for (Comment reply : children.getOrDefault(root.getId(), Collections.emptyList())) {
-                Comment to = reply.getReplyToCommentId() == null ? null : byId.get(reply.getReplyToCommentId());
-                String replyToNickname = reply.getReplyToCommentId() == null ? null : nickname(users, to);
-                replies.add(new ReplyVO(reply.getId(), reply.getPostId(), reply.getContent(),
-                        author(users, reply.getUserId()), replyToNickname, reply.getCreatedAt()));
-            }
-            result.add(new CommentVO(root.getId(), root.getPostId(), root.getContent(),
-                    author(users, root.getUserId()),
-                    likeCounts.getOrDefault(root.getId(), 0L),
-                    likedIds.contains(root.getId()),
-                    root.getCreatedAt(),
-                    replies));
+        for (Comment root : roots.getRecords()) {
+            LikeStats likes = stats.get(root.getId());
+            result.add(new CommentVO(root.getId(), postId, root.getContent(),
+                    author(authors, root.getUserId()), likes == null ? 0L : likes.likeCount(),
+                    likes != null && likes.liked() == 1, root.getCreatedAt(),
+                    children.getOrDefault(root.getId(), List.of())));
         }
+        return new CommentPageVO(result, total, roots.getTotal(), current, pageSize);
+    }
 
-        long total = all.size();
-        int from = (int) Math.min((current - 1) * pageSize, result.size());
-        int to = (int) Math.min(from + pageSize, result.size());
-        return PageVO.of(result.subList(from, to), total, current, pageSize);
+    private AuthorVO author(Map<Long, AuthorVO> authors, Long id) {
+        return authors.computeIfAbsent(id, key -> new AuthorVO(key, "已注销用户"));
     }
 
     /** 发表一级楼层。 */
@@ -144,7 +137,8 @@ public class CommentService {
         changeCommentCount(postId, 1);
 
         return new CommentVO(comment.getId(), postId, comment.getContent(),
-                author(Map.of(), comment.getUserId()), 0L, false, comment.getCreatedAt(), List.of());
+                new AuthorVO(comment.getUserId(), CurrentUser.get().getNickname()),
+                0L, false, comment.getCreatedAt(), List.of());
     }
 
     /**
@@ -182,7 +176,7 @@ public class CommentService {
 
         User targetAuthor = userMapper.selectById(target.getUserId());
         return new ReplyVO(reply.getId(), reply.getPostId(), reply.getContent(),
-                author(Map.of(), reply.getUserId()),
+                new AuthorVO(reply.getUserId(), CurrentUser.get().getNickname()),
                 targetAuthor == null ? null : targetAuthor.getNickname(),
                 reply.getCreatedAt());
     }
@@ -265,61 +259,5 @@ public class CommentService {
         postMapper.update(null, Wrappers.<Post>lambdaUpdate()
                 .eq(Post::getId, postId)
                 .setSql("comment_count = GREATEST(comment_count + (" + delta + "), 0)"));
-    }
-
-    private Map<Long, User> loadUsers(Set<Long> userIds) {
-        if (userIds.isEmpty()) {
-            return Map.of();
-        }
-        List<User> users = userMapper.selectBatchIds(userIds);
-        Map<Long, User> map = new HashMap<>();
-        users.forEach(u -> map.put(u.getId(), u));
-        return map;
-    }
-
-    private Map<Long, Long> loadLikeCounts(Set<Long> commentIds) {
-        List<CommentLike> likes = commentLikeMapper.selectList(Wrappers.<CommentLike>lambdaQuery()
-                .in(CommentLike::getCommentId, commentIds));
-        Map<Long, Long> counts = new HashMap<>();
-        for (CommentLike like : likes) {
-            counts.merge(like.getCommentId(), 1L, Long::sum);
-        }
-        return counts;
-    }
-
-    private Set<Long> loadLikedIds(Set<Long> commentIds) {
-        Long userId = CurrentUser.id();
-        if (userId == null) {
-            return Set.of();
-        }
-        List<CommentLike> likes = commentLikeMapper.selectList(Wrappers.<CommentLike>lambdaQuery()
-                .eq(CommentLike::getUserId, userId)
-                .in(CommentLike::getCommentId, commentIds));
-        Set<Long> ids = new HashSet<>();
-        likes.forEach(l -> ids.add(l.getCommentId()));
-        return ids;
-    }
-
-    private AuthorVO author(Map<Long, User> users, Long userId) {
-        if (userId == null) {
-            return null;
-        }
-        User user = users.get(userId);
-        if (user == null) {
-            user = userMapper.selectById(userId);
-        }
-        return user == null ? new AuthorVO(userId, "已注销用户")
-                : new AuthorVO(user.getId(), user.getNickname());
-    }
-
-    private String nickname(Map<Long, User> users, Comment comment) {
-        if (comment == null) {
-            return null;
-        }
-        User user = users.get(comment.getUserId());
-        if (user == null) {
-            user = userMapper.selectById(comment.getUserId());
-        }
-        return user == null ? "已注销用户" : user.getNickname();
     }
 }

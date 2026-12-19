@@ -1,5 +1,6 @@
 package com.tagforum.backend.common;
 
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.tagforum.backend.common.annotation.RequireAdmin;
 import com.tagforum.backend.common.annotation.RequireLogin;
 import com.tagforum.backend.common.annotation.RequireNotMuted;
@@ -94,7 +95,11 @@ public class LoginInterceptor implements HandlerInterceptor {
         }
         try {
             Long userId = jwtUtil.parseUserId(token);
-            User user = userMapper.selectById(userId);
+            // 只取鉴权/展示需要的列，不把 password_hash 等敏感字段读进上下文
+            User user = userMapper.selectOne(Wrappers.<User>lambdaQuery()
+                    .select(User::getId, User::getUsername, User::getNickname,
+                            User::getRole, User::getStatus, User::getMuteUntil)
+                    .eq(User::getId, userId));
             if (user != null) {
                 CurrentUser.set(user);
             }

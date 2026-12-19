@@ -203,7 +203,7 @@ public class CommentService {
 
         commentLikeMapper.delete(Wrappers.<CommentLike>lambdaQuery()
                 .in(CommentLike::getCommentId, toDelete));
-        commentMapper.deleteBatchIds(toDelete);
+        commentMapper.deleteByIds(toDelete);
 
         changeCommentCount(target.getPostId(), -toDelete.size());
     }

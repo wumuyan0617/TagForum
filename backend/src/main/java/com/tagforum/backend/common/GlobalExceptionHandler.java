@@ -3,6 +3,7 @@ package com.tagforum.backend.common;
 import jakarta.validation.ConstraintViolationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.BindException;
 import org.springframework.validation.FieldError;
@@ -63,6 +64,16 @@ public class GlobalExceptionHandler {
             MethodArgumentTypeMismatchException.class})
     public ApiResponse<Void> handleBadRequest(Exception e) {
         return ApiResponse.fail(ErrorCode.BAD_REQUEST, "请求参数格式不正确");
+    }
+
+    /**
+     * 唯一索引冲突：并发注册同名用户、同名分区/标签时，预检查可能都不命中。
+     * 按参数错误返回，而不是落到兜底 50000。
+     */
+    @ExceptionHandler(DuplicateKeyException.class)
+    public ApiResponse<Void> handleDuplicateKey(DuplicateKeyException e) {
+        log.warn("唯一约束冲突：{}", e.getMessage());
+        return ApiResponse.fail(ErrorCode.BAD_REQUEST, "数据已存在，请检查后重试");
     }
 
     /** 静态资源/路径不存在。 */

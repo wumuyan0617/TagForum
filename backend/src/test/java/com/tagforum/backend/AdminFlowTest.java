@@ -247,6 +247,20 @@ class AdminFlowTest extends ApiTestSupport {
         assertThat(stored.getMuteUntil()).isNull();
     }
 
+    @Test
+    @DisplayName("不能禁言其他管理员")
+    void cannotMuteOtherAdmin() throws Exception {
+        User otherAdmin = newUser("admin2", "ADMIN");
+        MvcResult result = mockMvc.perform(post("/admin/users/{id}/mute", otherAdmin.getId())
+                        .header("Authorization", bearer(adminToken))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(Map.of("muted", true, "hours", 1))))
+                .andExpect(status().isOk())
+                .andReturn();
+        assertThat(body(result).path("code").asInt()).isEqualTo(40301);
+        assertThat(userMapper.selectById(otherAdmin.getId()).isMutedNow()).isFalse();
+    }
+
     private void startTimedMute() throws Exception {
         changeMute(Map.of("muted", true, "hours", 1));
         assertThat(userMapper.selectById(member.getId()).getMuteUntil()).isNotNull();

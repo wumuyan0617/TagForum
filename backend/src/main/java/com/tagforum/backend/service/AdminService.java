@@ -127,7 +127,7 @@ public class AdminService {
             List<Long> commentIds = comments.stream().map(Comment::getId).toList();
             commentLikeMapper.delete(Wrappers.<CommentLike>lambdaQuery()
                     .in(CommentLike::getCommentId, commentIds));
-            commentMapper.deleteBatchIds(commentIds);
+            commentMapper.deleteByIds(commentIds);
         }
         postTagMapper.delete(Wrappers.<PostTag>lambdaQuery().eq(PostTag::getPostId, postId));
         postMapper.deleteById(postId);
@@ -199,6 +199,9 @@ public class AdminService {
         }
         if (userId.equals(CurrentUser.requireId())) {
             throw new BizException(ErrorCode.BAD_REQUEST, "不能对自己禁言");
+        }
+        if (AccountConst.ROLE_ADMIN.equals(user.getRole())) {
+            throw new BizException(ErrorCode.FORBIDDEN, "不能禁言其他管理员");
         }
 
         if (Boolean.TRUE.equals(req.muted())) {

@@ -258,7 +258,7 @@
 
 ### 7.5 管理端补充约定
 
-- `POST /api/admin/users/{id}/mute`：`{muted:true, hours:24}`，`hours` 省略 = 永久；`muted:false` = 解禁。**不能对自己禁言**（返回 `40001`）。
+- `POST /api/admin/users/{id}/mute`：`{muted:true, hours:24}`，`hours` 省略 = 永久；`muted:false` = 解禁。**不能对自己禁言**（返回 `40001`），**也不能禁言其他管理员**（返回 `40301`）。
 - `GET /api/admin/users`：`keyword` 同时匹配 `username` 与 `nickname`；`page/size` 同第 0 节约定，`size` 上限 100。
 - 管理员账号**不写进 init.sql**：后端启动时自动创建（默认 `admin` / `admin123`，演示前改密码，见 `application.yml` 的 `tagforum.admin`）。
 

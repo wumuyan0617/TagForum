@@ -45,7 +45,7 @@ TagForum/
 
 ## 快速开始
 
-> **当前进度**：后端模块 ①②③④⑤ 与前端的全部页面**均已合入 `main`**，后端包含 36 个接口测试。
+> **当前进度**：后端模块 ①②③④⑤ 与前端的全部页面**均已合入 `main`**，后端包含 37 个接口测试。
 > 建表脚本在 `backend/src/main/resources/db/`。
 > 详见 [backend/README.md](backend/README.md)、[frontend/README.md](frontend/README.md) 与 [docs/handoff-a.md](docs/handoff-a.md)。
 

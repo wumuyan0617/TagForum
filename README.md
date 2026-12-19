@@ -45,11 +45,25 @@ TagForum/
 
 ## 快速开始
 
-> **当前进度**：后端模块 ①②③④⑤ 与前端的全部页面**均已合入 `main`**，后端包含 37 个接口测试。
+> **当前进度**：后端模块 ①②③④⑤ 与前端的全部页面**均已合入 `main`**，后端包含 37 个接口测试；
+> 已提供 Dockerfile / nginx.conf 与 GitHub Actions CI。
 > 建表脚本在 `backend/src/main/resources/db/`。
 > 详见 [backend/README.md](backend/README.md)、[frontend/README.md](frontend/README.md) 与 [docs/handoff-a.md](docs/handoff-a.md)。
 
 环境要求：JDK 17+、Node.js 18+、Maven 3.9+、Docker（或本机 MySQL 8）。
+
+### 方式一：Docker 一键起（验收 / 演示推荐）
+
+```bash
+docker compose up -d --build
+# 前端 http://localhost          （Nginx 托管静态文件 + 反代 /api）
+# 后端 http://localhost:8080/api
+```
+
+首次构建会拉取镜像并编译前后端，需要几分钟；MySQL 空卷启动时会自动执行 `db/` 下的
+`01-schema.sql`、`02-seed.sql`、`03-post-created-index.sql`。
+
+### 方式二：本地开发
 
 ```bash
 # 1) 起数据库（或用本机 MySQL，见 docker-compose.yml）
@@ -67,6 +81,19 @@ cd ../frontend
 npm install
 npm run dev                  # http://localhost:5173
 ```
+
+### 验收冒烟（真实环境）
+
+后端跑起来后（MySQL + `mvn spring-boot:run` 或 `java -jar`），可一键执行验收路径
+（注册登录 → 发帖打标 → 检索 → 评论回复 → 管理员删违规评论），另覆盖浏览量自增、楼中楼不可点赞、
+禁言后不能发言、删帖级联清理：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/acceptance-smoke.ps1
+```
+
+默认连 `http://localhost:8080/api`、管理员 `admin/admin123`，可用 `-BaseUrl`、`-AdminUsername`、
+`-AdminPassword` 覆盖。脚本会删除自己创建的帖子和评论，但会留下一个 `smoke<时间戳>` 测试账号。
 
 ## 文档索引
 

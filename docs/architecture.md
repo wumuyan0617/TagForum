@@ -58,9 +58,11 @@ cd frontend && npm run dev
 
 ### 服务器 / 容器一键起
 ```bash
-docker compose up -d --build    # mysql + backend + frontend（需各自 Dockerfile）
+docker compose up -d --build    # mysql + backend + frontend
 ```
-前端构建产物由 Nginx 容器托管，后端打成可执行 jar 运行，MySQL 数据挂载卷持久化。
+前端构建产物由 Nginx 容器托管（`frontend/nginx.conf`：SPA 路由回退 + `/api` 反代到 `backend:8080`），
+后端用 Maven 镜像多阶段构建成可执行 jar、运行在 `eclipse-temurin:17-jre`，MySQL 数据挂载卷持久化。
+前端镜像构建时默认 `VITE_USE_MOCK=false`，走真实后端。
 
 ## 非功能要点（对齐验收）
 

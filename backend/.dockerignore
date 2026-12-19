@@ -1,0 +1,11 @@
+# 构建上下文只需要 pom + src
+target/
+.idea/
+.vscode/
+*.iml
+*.log
+.git/
+.gitignore
+Dockerfile
+.dockerignore
+README.md
